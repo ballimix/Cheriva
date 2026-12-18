@@ -24,8 +24,7 @@ Download the latest pre-built Windows x64 packages from the **[Releases](https:/
 - **Live Screen Viewing & Remote Assistance**:
   - 10-second live screen preview thumbnail on the dashboard.
   - Low-latency adaptive screen streaming with latest-frame-wins flow control.
-  - Starts in **View-Only (Locked)** mode; press **F3** (or click the lock button) to request interactive keyboard/mouse control after explicit child consent.
-  - Press **Alt+Enter** for edge-to-edge full-screen viewing.
+  - Starts in **View-Only (Locked)** mode; press **F3** (or click the lock button) to start interactive keyboard/mouse control.
   - Optional desktop audio streaming toggle (WASAPI loopback via NAudio).
 - **Consent-Gated Communication**:
   - Real-time parent/child text chat.

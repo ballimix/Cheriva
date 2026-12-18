@@ -1,0 +1,768 @@
+<Window x:Class="Cheriva.ParentApp.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+        Title="Cheriva"
+        Icon="pack://application:,,,/Assets/cheriva.ico"
+        WindowStartupLocation="CenterScreen"
+        WindowState="Normal"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        MinWidth="920" MinHeight="560"
+        Background="#0C0C0C"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="36"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <!-- Themed dark window control buttons -->
+        <Style x:Key="ChromeButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="46" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#CBD5E1" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1E1E1E" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2D2D2D" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ChromeCloseButtonStyle" TargetType="Button" BasedOn="{StaticResource ChromeButtonStyle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#B91C1C" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#991B1B" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Native WPF TextBox & PasswordBox with clean rounded corners (preserves full hit-testing & focus) -->
+        <Style x:Key="CherivaTextBox" TargetType="TextBox">
+            <Setter Property="Background" Value="#D6DFE8" />
+            <Setter Property="Foreground" Value="#0F172A" />
+            <Setter Property="CaretBrush" Value="#0F172A" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Focusable" Value="True" />
+            <Style.Resources>
+                <Style TargetType="Border">
+                    <Setter Property="CornerRadius" Value="3" />
+                </Style>
+            </Style.Resources>
+        </Style>
+
+        <Style x:Key="CherivaPasswordBox" TargetType="PasswordBox">
+            <Setter Property="Background" Value="#D6DFE8" />
+            <Setter Property="Foreground" Value="#0F172A" />
+            <Setter Property="CaretBrush" Value="#0F172A" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Focusable" Value="True" />
+            <Style.Resources>
+                <Style TargetType="Border">
+                    <Setter Property="CornerRadius" Value="3" />
+                </Style>
+            </Style.Resources>
+        </Style>
+
+        <Style x:Key="CherivaPrimaryBtn" TargetType="Button">
+            <Setter Property="Background" Value="#5E666E" />
+            <Setter Property="Foreground" Value="#F8FAFC" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="22,10" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="3" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#76808A" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#474E54" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CherivaSecondaryBtn" TargetType="Button" BasedOn="{StaticResource CherivaPrimaryBtn}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#CBD5E1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="#475569" BorderThickness="1" CornerRadius="3" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1E293B" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Dashboard Gray Action Button matching inspiration -->
+        <Style x:Key="DashboardGrayBtn" TargetType="Button">
+            <Setter Property="Background" Value="#7E7E7E" />
+            <Setter Property="Foreground" Value="#111111" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#949494" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#686868" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Settings Ghost Button -->
+        <Style x:Key="SettingsButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#94A3B8" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1A1A1A" />
+                                <Setter Property="Foreground" Value="#E2E8F0" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="RootGrid" Background="#0C0C0C">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="36" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Custom Dark Title Bar with Crisp Vector Window Controls -->
+        <Grid Grid.Row="0" Background="#0C0C0C" Panel.ZIndex="10">
+            <TextBlock Text="CHERIVA"
+                       Foreground="#64748B"
+                       FontSize="11"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Margin="14,0,0,0" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,2,0">
+                <Button Style="{StaticResource ChromeButtonStyle}" Click="OnMinimizeClick" ToolTip="Minimize">
+                    <Path Data="M 1,5 L 9,5"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.4"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Width="10" Height="10"
+                          VerticalAlignment="Center" HorizontalAlignment="Center" />
+                </Button>
+                <Button x:Name="MaxRestoreBtn" Style="{StaticResource ChromeButtonStyle}" Click="OnMaximizeRestoreClick" ToolTip="Maximize">
+                    <Path x:Name="MaxRestoreIcon"
+                          Data="M 1,1 L 9,1 L 9,9 L 1,9 Z"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.4"
+                          StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Width="10" Height="10"
+                          VerticalAlignment="Center" HorizontalAlignment="Center" />
+                </Button>
+                <Button Style="{StaticResource ChromeCloseButtonStyle}" Click="OnCloseClick" ToolTip="Close">
+                    <Path Data="M 1,1 L 9,9 M 9,1 L 1,9"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.4"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Width="10" Height="10"
+                          VerticalAlignment="Center" HorizontalAlignment="Center" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ==================== CHERIVA LOGIN / REGISTER VIEW ==================== -->
+        <Grid Grid.Row="1"
+              Visibility="{Binding ShowLoginPanel, Converter={StaticResource BoolToVis}}"
+              Background="#0C0C0C">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" MinWidth="420" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Anchored: Lily with Bud Artwork + Tagline -->
+            <Viewbox Grid.Column="0"
+                     Stretch="Uniform"
+                     HorizontalAlignment="Left"
+                     VerticalAlignment="Stretch">
+                <Grid Width="640" Height="640" Background="#0C0C0C" ClipToBounds="True">
+                    <Image Source="pack://application:,,,/Assets/lily_with_bud.jpg"
+                           Stretch="UniformToFill"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+
+                    <Border VerticalAlignment="Top" Height="36">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#FF0C0C0C" Offset="0" />
+                                <GradientStop Color="#000C0C0C" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <Border HorizontalAlignment="Right" Width="64">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#000C0C0C" Offset="0" />
+                                <GradientStop Color="#FF0C0C0C" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <Border VerticalAlignment="Bottom" Height="180">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#000C0C0C" Offset="0" />
+                                <GradientStop Color="#CC0C0C0C" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+
+                    <Image Source="pack://application:,,,/Assets/cherish_tagline.png"
+                           Stretch="Uniform"
+                           Height="116"
+                           HorizontalAlignment="Left"
+                           VerticalAlignment="Bottom"
+                           Margin="26,0,20,22"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                </Grid>
+            </Viewbox>
+
+            <!-- Right Anchored: Fixed-Scale Crisp Cheriva Wordmark + Login Form -->
+            <Grid Grid.Column="1" Background="#0C0C0C">
+                <StackPanel Width="340"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Margin="24,0,68,20">
+                    <Image Source="pack://application:,,,/Assets/cheriva_logo.png"
+                           Stretch="Uniform"
+                           Height="60"
+                           HorizontalAlignment="Right"
+                           Margin="0,0,0,34"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+
+                    <TextBlock Text="email" Foreground="#CBD5E1" FontSize="12" HorizontalAlignment="Right" Margin="0,0,2,6" />
+                    <TextBox x:Name="EmailBox" Style="{StaticResource CherivaTextBox}" Height="40" Margin="0,0,0,18" />
+
+                    <TextBlock Text="password" Foreground="#CBD5E1" FontSize="12" HorizontalAlignment="Right" Margin="0,0,2,6" />
+                    <PasswordBox x:Name="PasswordBox" Style="{StaticResource CherivaPasswordBox}" Height="40" Margin="0,0,0,24" />
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Register" Style="{StaticResource CherivaSecondaryBtn}" Click="OnRegisterClick" Margin="0,0,10,0" />
+                        <Button Content="Sign In" Style="{StaticResource CherivaPrimaryBtn}" Click="OnLoginClick" IsDefault="True" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding StatusMessage}"
+                               Foreground="#F87171"
+                               FontSize="12"
+                               TextAlignment="Right"
+                               TextWrapping="Wrap"
+                               Margin="0,16,0,0" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- ==================== AUTHENTICATED CHERIVA PARENT DASHBOARD ==================== -->
+        <Grid Grid.Row="1"
+              Visibility="{Binding IsAuthenticated, Converter={StaticResource BoolToVis}}"
+              Background="#0C0C0C"
+              Margin="28,16,28,28">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="250" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT COLUMN: Bud Logo + Cheriva Wordmark + Version at Top, Settings at Bottom -->
+            <Grid Grid.Column="0" Margin="0,8,20,0">
+                <StackPanel VerticalAlignment="Top" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Image Source="pack://application:,,,/Assets/bud.png"
+                               Width="42" Height="42"
+                               Stretch="Uniform"
+                               Margin="0,0,12,0"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Image Source="pack://application:,,,/Assets/cheriva_logo.png"
+                               Height="40"
+                               Stretch="Uniform"
+                               VerticalAlignment="Center"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+                    </StackPanel>
+                    <TextBlock Text="version 0.1.2"
+                               Foreground="#94A3B8"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Margin="4,10,0,0" />
+                </StackPanel>
+
+                <!-- Settings Button (Bottom-Left) -->
+                <Button Style="{StaticResource SettingsButtonStyle}"
+                        VerticalAlignment="Bottom"
+                        HorizontalAlignment="Left"
+                        Margin="0,0,0,18"
+                        Click="OnOpenSettingsClick">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Path Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"
+                              Fill="#CBD5E1"
+                              Width="28" Height="28"
+                              Stretch="Uniform"
+                              Margin="0,0,12,0" />
+                        <TextBlock Text="Settings"
+                                   FontSize="14"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <!-- CENTER COLUMN: Pure Black Chat Card -->
+            <Border Grid.Column="1" Background="#000000" Padding="18" Margin="0,0,22,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Chat Feed -->
+                    <ScrollViewer x:Name="ChatScrollViewer"
+                                  Grid.Row="0"
+                                  VerticalScrollBarVisibility="Auto"
+                                  Margin="0,0,0,14">
+                        <ItemsControl ItemsSource="{Binding ChatMessages}" VerticalAlignment="Bottom">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" FontSize="13.5" LineHeight="20">
+                                        <Run Text="{Binding Sender, Mode=OneWay}" FontWeight="Bold" Foreground="#F8FAFC" />
+                                        <Run Text=": " FontWeight="Bold" Foreground="#F8FAFC" />
+                                        <Run Text="{Binding Text, Mode=OneWay}" Foreground="#E2E8F0" />
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <!-- Message Input Box -->
+                    <Border Grid.Row="1" Background="#7E7E7E" CornerRadius="6" Height="52" Padding="12,0">
+                        <Grid>
+                            <TextBlock Text="Enter a message here..."
+                                       Foreground="#262626"
+                                       FontSize="13.5"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=ChatInputBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBox x:Name="ChatInputBox"
+                                     Text="{Binding ChatDraft, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="Transparent"
+                                     Foreground="#0F172A"
+                                     CaretBrush="#0F172A"
+                                     BorderThickness="0"
+                                     FontSize="13.5"
+                                     VerticalContentAlignment="Center"
+                                     KeyDown="OnChatInputKeyDown" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- RIGHT COLUMN: Child Selector + 10s Screen Preview + Activity Log + Manage Tasks -->
+            <Border Grid.Column="2" Background="#000000" Padding="18">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Top Row: Child Selector + Online/Offline Pill + Add Child (+) -->
+                    <Grid Grid.Row="0" Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="#7E7E7E" CornerRadius="8" Height="48" Padding="10,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Child ComboBox -->
+                                <ComboBox Grid.Column="0"
+                                          ItemsSource="{Binding Devices}"
+                                          SelectedItem="{Binding SelectedDevice}"
+                                          DisplayMemberPath="DisplayName"
+                                          Background="Transparent"
+                                          Foreground="#111111"
+                                          FontSize="13.5"
+                                          FontWeight="SemiBold"
+                                          BorderThickness="0"
+                                          VerticalContentAlignment="Center"
+                                          Cursor="Hand" />
+
+                                <!-- Online/Offline Status Pill -->
+                                <Border Grid.Column="1"
+                                        Background="#C4C4C4"
+                                        CornerRadius="6"
+                                        Padding="10,4"
+                                        Margin="8,0,4,0"
+                                        VerticalAlignment="Center"
+                                        IsHitTestVisible="False">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="10" Height="10"
+                                                 Fill="{Binding SelectedDevice.StatusDotBrush, FallbackValue=#52525B}"
+                                                 Margin="0,0,7,0" />
+                                        <TextBlock Text="{Binding SelectedDevice.OnlineText, FallbackValue='Offline'}"
+                                                   Foreground="#262626"
+                                                   FontSize="12"
+                                                   FontWeight="Medium" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- Add Child (+) Button -->
+                        <Button Grid.Column="1"
+                                Content="+"
+                                Width="48"
+                                Height="48"
+                                Margin="8,0,0,0"
+                                Style="{StaticResource DashboardGrayBtn}"
+                                HorizontalContentAlignment="Center"
+                                FontSize="20"
+                                FontWeight="Bold"
+                                ToolTip="Add / Pair another child"
+                                Click="OnAddChildClick" />
+                    </Grid>
+
+                    <!-- 10-Second Child Screen Preview (Click to open Locked Live Viewer) -->
+                    <Border Grid.Row="1"
+                            Background="#111111"
+                            Height="186"
+                            Margin="0,0,0,18"
+                            Cursor="Hand"
+                            ToolTip="Click to open live screen (Locked / View-Only)"
+                            MouseLeftButtonUp="OnPreviewClick">
+                        <Grid>
+                            <TextBlock Text="Screen preview refreshes every 10s when online"
+                                       Foreground="#64748B"
+                                       FontSize="12"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Margin="16" />
+                            <Image Source="{Binding PreviewImage}"
+                                   Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Parent Voice & Child Mic Row (2 buttons) -->
+                    <Grid Grid.Row="2" Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="TalkBtn"
+                                Grid.Column="0"
+                                Content="Talk to child"
+                                Style="{StaticResource DashboardGrayBtn}"
+                                HorizontalContentAlignment="Center"
+                                Margin="0,0,6,0"
+                                Click="OnTalkToggleClick" />
+                        <Button x:Name="ListenMicBtn"
+                                Grid.Column="1"
+                                Content="Listen to mic"
+                                Style="{StaticResource DashboardGrayBtn}"
+                                HorizontalContentAlignment="Center"
+                                Margin="6,0,0,0"
+                                Click="OnListenMicToggleClick" />
+                    </Grid>
+
+                    <!-- Access Camera Button -->
+                    <Button x:Name="ViewCameraBtn"
+                            Grid.Row="3"
+                            Content="Access camera"
+                            Style="{StaticResource DashboardGrayBtn}"
+                            Margin="0,0,0,14"
+                            Click="OnViewCameraToggleClick" />
+
+                    <!-- View Activity Log Button -->
+                    <Button Grid.Row="4"
+                            Content="View activity log"
+                            Style="{StaticResource DashboardGrayBtn}"
+                            Margin="0,0,0,14"
+                            Click="OnViewActivityLogClick" />
+
+                    <!-- Manage Tasks Placeholder Button -->
+                    <Button Grid.Row="5"
+                            Content="Manage tasks"
+                            Style="{StaticResource DashboardGrayBtn}"
+                            Click="OnManageTasksClick" />
+
+                    <!-- Bottom Row: Status Message + Manual Refresh Button at Right-Bottom Corner -->
+                    <Grid Grid.Row="6" VerticalAlignment="Bottom">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding StatusMessage}"
+                                   Foreground="#94A3B8"
+                                   FontSize="11.5"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,10,0" />
+                        <Button Grid.Column="1"
+                                Style="{StaticResource SettingsButtonStyle}"
+                                Width="34" Height="34"
+                                Padding="6"
+                                ToolTip="Refresh status and screen preview"
+                                Command="{Binding ManualRefreshCommand}">
+                            <Image Source="pack://application:,,,/Assets/refresh-arrow.png"
+                                   Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- ==================== OVERLAY MODALS ==================== -->
+
+            <!-- 1. SETTINGS MODAL -->
+            <Grid Grid.ColumnSpan="3"
+                  Visibility="{Binding ShowSettingsModal, Converter={StaticResource BoolToVis}}"
+                  Background="#B0000000"
+                  Panel.ZIndex="20">
+                <Border Background="#161616" BorderBrush="#2D2D2D" BorderThickness="1" CornerRadius="6"
+                        Width="400" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24">
+                    <StackPanel>
+                        <TextBlock Text="Settings" Foreground="#F8FAFC" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,18" />
+
+                        <TextBlock Text="Your Nickname (e.g. Mom, Dad)" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6" />
+                        <TextBox Text="{Binding ParentNickname, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource CherivaTextBox}" Height="38" Margin="0,0,0,14" />
+
+                        <TextBlock Text="Selected Child's Name" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6" />
+                        <TextBox Text="{Binding ChildNicknameInput, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource CherivaTextBox}" Height="38" Margin="0,0,0,14" />
+
+                        <TextBlock Text="Time Zone (GMT Offset)" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6" />
+                        <ComboBox ItemsSource="{Binding GmtOptions}"
+                                  SelectedItem="{Binding SelectedGmtOption}"
+                                  DisplayMemberPath="Label"
+                                  Height="38"
+                                  FontSize="13.5"
+                                  Margin="0,0,0,22" />
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Cancel" Style="{StaticResource CherivaSecondaryBtn}" Click="OnCloseModalsClick" Margin="0,0,10,0" />
+                            <Button Content="Save" Style="{StaticResource CherivaPrimaryBtn}" Click="OnSaveSettingsClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- 2. ADD / PAIR CHILD MODAL -->
+            <Grid Grid.ColumnSpan="3"
+                  Visibility="{Binding ShowAddChildModal, Converter={StaticResource BoolToVis}}"
+                  Background="#B0000000"
+                  Panel.ZIndex="20">
+                <Border Background="#161616" BorderBrush="#2D2D2D" BorderThickness="1" CornerRadius="6"
+                        Width="420" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24">
+                    <StackPanel>
+                        <TextBlock Text="Add Child Device" Foreground="#F8FAFC" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10" />
+                        <TextBlock Text="Generate a 10-minute pairing code and enter it in the Child Agent setup on your child's PC."
+                                   Foreground="#94A3B8" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,16" />
+
+                        <Button Content="Generate Pairing Code"
+                                Command="{Binding GeneratePairingCodeCommand}"
+                                Style="{StaticResource CherivaPrimaryBtn}"
+                                HorizontalAlignment="Left"
+                                Margin="0,0,0,12" />
+
+                        <TextBlock Text="{Binding PairingCodeDisplay}"
+                                   Foreground="#22C55E"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,18" />
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Refresh List" Command="{Binding RefreshDevicesCommand}" Style="{StaticResource CherivaSecondaryBtn}" Margin="0,0,10,0" />
+                            <Button Content="Close" Style="{StaticResource CherivaPrimaryBtn}" Click="OnCloseModalsClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- 3. ACTIVITY LOG MODAL -->
+            <Grid Grid.ColumnSpan="3"
+                  Visibility="{Binding ShowActivityModal, Converter={StaticResource BoolToVis}}"
+                  Background="#B0000000"
+                  Panel.ZIndex="20">
+                <Border Background="#161616" BorderBrush="#2D2D2D" BorderThickness="1" CornerRadius="6"
+                        Margin="36" Padding="20">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <TextBlock Text="Activity &amp; Audit Logs" Foreground="#F8FAFC" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="Sync 7-Day Reports" Command="{Binding RefreshReportsCommand}" Style="{StaticResource CherivaSecondaryBtn}" Margin="0,0,10,0" />
+                                <Button Content="Close" Style="{StaticResource CherivaPrimaryBtn}" Click="OnCloseModalsClick" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <TabControl Background="#F8FAFC">
+                            <TabItem Header="7-Day Activity &amp; Charts">
+                                <Grid Margin="8">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="220" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <lvc:CartesianChart Grid.Row="0" Series="{Binding DailyChartSeries}" XAxes="{Binding DailyXAxes}" />
+                                    <DataGrid Grid.Row="1" ItemsSource="{Binding AppSummaries}" AutoGenerateColumns="False" IsReadOnly="True" Margin="0,10,0,0">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Date" Binding="{Binding UsageDate}" Width="110" />
+                                            <DataGridTextColumn Header="Application" Binding="{Binding ProcessName}" Width="220" />
+                                            <DataGridTextColumn Header="Total Minutes" Binding="{Binding TotalMinutes}" Width="120" />
+                                            <DataGridTextColumn Header="Launches" Binding="{Binding LaunchCount}" Width="100" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Grid>
+                            </TabItem>
+
+                            <TabItem Header="Startup &amp; Shutdown History">
+                                <DataGrid ItemsSource="{Binding PowerHistory}" AutoGenerateColumns="False" IsReadOnly="True" Margin="8">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Timestamp" Binding="{Binding Timestamp}" Width="220" />
+                                        <DataGridTextColumn Header="Event" Binding="{Binding EventType}" Width="150" />
+                                        <DataGridTextColumn Header="Session Duration (s)" Binding="{Binding SessionDurationSeconds}" Width="140" />
+                                        <DataGridTextColumn Header="Details" Binding="{Binding Details}" Width="*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </TabItem>
+
+                            <TabItem Header="Security Audit Logs">
+                                <DataGrid ItemsSource="{Binding AuditLogs}" AutoGenerateColumns="False" IsReadOnly="True" Margin="8">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Timestamp" Binding="{Binding Timestamp}" Width="220" />
+                                        <DataGridTextColumn Header="Role" Binding="{Binding ActorRole}" Width="90" />
+                                        <DataGridTextColumn Header="Action" Binding="{Binding Action}" Width="170" />
+                                        <DataGridTextColumn Header="Outcome" Binding="{Binding Outcome}" Width="100" />
+                                        <DataGridTextColumn Header="Details" Binding="{Binding Details}" Width="*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </TabItem>
+                        </TabControl>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- 4. MANAGE TASKS PLACEHOLDER MODAL -->
+            <Grid Grid.ColumnSpan="3"
+                  Visibility="{Binding ShowTasksModal, Converter={StaticResource BoolToVis}}"
+                  Background="#B0000000"
+                  Panel.ZIndex="20">
+                <Border Background="#161616" BorderBrush="#2D2D2D" BorderThickness="1" CornerRadius="6"
+                        Width="380" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24">
+                    <StackPanel>
+                        <TextBlock Text="Manage Tasks" Foreground="#F8FAFC" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10" />
+                        <TextBlock Text="Tasks feature coming soon. You will be able to assign tasks and reward points here."
+                                   Foreground="#94A3B8" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,20" />
+                        <Button Content="Close" Style="{StaticResource CherivaPrimaryBtn}" HorizontalAlignment="Right" Click="OnCloseModalsClick" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

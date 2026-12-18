@@ -1,0 +1,35 @@
+# .NET build outputs
+bin/
+obj/
+publish/
+artifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.vscode/
+
+# Databases & runtime data
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Certificates, keys & local secrets
+certs/
+*.pfx
+*.p12
+*.pem
+*.key
+*.crt
+.env
+*.local.json
+
+# Logs, archives & OS junk
+*.log
+*.zip
+Thumbs.db
+Desktop.ini
+.DS_Store

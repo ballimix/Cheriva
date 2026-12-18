@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>0.1.2</Version>
+    <AssemblyName>Cheriva</AssemblyName>
+    <RootNamespace>Cheriva.ParentApp</RootNamespace>
+    <ApplicationIcon>Assets\cheriva.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.0.0-rc2" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="8.0.2" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="8.0.1" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cheriva.Shared\Cheriva.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\lily_with_bud.jpg" />
+    <Resource Include="Assets\cherish_tagline.png" />
+    <Resource Include="Assets\cheriva_logo.png" />
+    <Resource Include="Assets\bud.png" />
+    <Resource Include="Assets\cheriva.ico" />
+    <Resource Include="Assets\refresh-arrow.png" />
+    <Resource Include="Assets\mute.png" />
+    <Resource Include="Assets\sound1.png" />
+    <Resource Include="Assets\sound2.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\db\parent_schema.sql" Link="parent_schema.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\config\parent.appsettings.json" Link="parent.appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

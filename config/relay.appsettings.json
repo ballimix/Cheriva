@@ -1,0 +1,19 @@
+{
+  "Relay": {
+    "ListenUrl": "https://0.0.0.0:8443",
+    "CertificatePath": "../../certs/relay-dev.pfx",
+    "CertificatePassword": "DevRelayCert!2026",
+    "DatabasePath": "%LOCALAPPDATA%\\Cheriva\\RelayServer\\relay.db",
+    "JwtSigningKeyBase64": "REPLACE_WITH_32_BYTE_BASE64_SECRET_IN_PRODUCTION",
+    "JwtIssuer": "Cheriva.RelayServer",
+    "JwtAudience": "Cheriva.Clients",
+    "AccessTokenMinutes": 30,
+    "PairingCodeTtlMinutes": 10
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  }
+}

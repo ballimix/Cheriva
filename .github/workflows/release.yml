@@ -1,0 +1,61 @@
+name: Build & Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 0.1.2)'
+        required: true
+        default: '0.1.2'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-releases:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $v = "${{ github.event.inputs.version }}"
+          } else {
+            $v = "${{ github.ref_name }}" -replace '^v', ''
+          }
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+          echo "tag=v$v" >> $env:GITHUB_OUTPUT
+
+      - name: Initialize solution & build portable release packages
+        shell: pwsh
+        run: |
+          pwsh ./scripts/01-init-solution.ps1
+          pwsh ./scripts/Build-Release-Packages.ps1 -Version "${{ steps.ver.outputs.version }}"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cheriva-win-x64-v${{ steps.ver.outputs.version }}
+          path: publish/releases/*.zip
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Cheriva ${{ steps.ver.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            publish/releases/Cheriva-Parent-v${{ steps.ver.outputs.version }}-win-x64.zip
+            publish/releases/Cheriva-Child-v${{ steps.ver.outputs.version }}-win-x64.zip

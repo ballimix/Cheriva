@@ -1,0 +1,13 @@
+{
+  "Agent": {
+    "RelayWebSocketUrl": "wss://localhost:8443/ws/agent",
+    "RelayHttpBaseUrl": "https://localhost:8443",
+    "PinnedCertThumbprint": "",
+    "DatabasePath": "%LOCALAPPDATA%\\Cheriva\\ChildAgent\\child_activity.db",
+    "ActivityPollIntervalMs": 1000,
+    "HeartbeatIntervalSeconds": 20,
+    "RetentionDays": 7,
+    "MaxScreenFps": 15,
+    "JpegQuality": 50
+  }
+}

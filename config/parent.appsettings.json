@@ -1,0 +1,8 @@
+{
+  "ParentApp": {
+    "RelayWebSocketUrl": "wss://localhost:8443/ws/parent",
+    "RelayHttpBaseUrl": "https://localhost:8443",
+    "PinnedCertThumbprint": "",
+    "DatabasePath": "%LOCALAPPDATA%\\Cheriva\\ParentApp\\parent_cache.db"
+  }
+}

@@ -131,6 +131,27 @@
             </Setter>
         </Style>
 
+        <Style x:Key="CherivaDangerBtn" TargetType="Button" BasedOn="{StaticResource CherivaPrimaryBtn}">
+            <Setter Property="Background" Value="#B91C1C" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="3" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#DC2626" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#991B1B" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="CherivaSecondaryBtn" TargetType="Button" BasedOn="{StaticResource CherivaPrimaryBtn}">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="#CBD5E1" />
@@ -175,6 +196,47 @@
                                 <Setter TargetName="Bd" Property="Background" Value="#686868" />
                             </Trigger>
                         </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Sleek horizontal gain slider under Talk to child / Listen to mic -->
+        <Style x:Key="DashboardSliderStyle" TargetType="Slider">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="IsMoveToPointEnabled" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center" Background="Transparent">
+                            <Border Height="4" CornerRadius="2" Background="#7E7E7E" VerticalAlignment="Center" />
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" Opacity="0" Focusable="False" />
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Opacity="0" Focusable="False" />
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="16" Height="16" Cursor="Hand">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse x:Name="ThumbCircle" Width="16" Height="16" Fill="#A8A8A8" />
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ThumbCircle" Property="Fill" Value="#D4D4D8" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsDragging" Value="True">
+                                                        <Setter TargetName="ThumbCircle" Property="Fill" Value="#FFFFFF" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -349,7 +411,7 @@
                 <ColumnDefinition Width="340" />
             </Grid.ColumnDefinitions>
 
-            <!-- LEFT COLUMN: Bud Logo + Cheriva Wordmark + Version at Top, Settings at Bottom -->
+            <!-- LEFT COLUMN: Bud Logo + Cheriva Wordmark + Version at Top, Online Connections + Settings at Bottom -->
             <Grid Grid.Column="0" Margin="0,8,20,0">
                 <StackPanel VerticalAlignment="Top" HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -364,30 +426,78 @@
                                VerticalAlignment="Center"
                                RenderOptions.BitmapScalingMode="HighQuality" />
                     </StackPanel>
-                    <TextBlock Text="version 0.1.2"
+                    <TextBlock Text="version 0.1.3"
                                Foreground="#94A3B8"
                                FontSize="12.5"
                                FontWeight="SemiBold"
                                Margin="4,10,0,0" />
                 </StackPanel>
 
-                <!-- Settings Button (Bottom-Left) -->
-                <Button Style="{StaticResource SettingsButtonStyle}"
-                        VerticalAlignment="Bottom"
-                        HorizontalAlignment="Left"
-                        Margin="0,0,0,18"
-                        Click="OnOpenSettingsClick">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Path Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"
-                              Fill="#CBD5E1"
-                              Width="28" Height="28"
-                              Stretch="Uniform"
-                              Margin="0,0,12,0" />
-                        <TextBlock Text="Settings"
-                                   FontSize="14"
-                                   VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
+                <!-- Bottom-Left Stack: Connection Strength Card + Settings Button -->
+                <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="0,0,0,10">
+                    <Border Background="#7E7E7E"
+                            CornerRadius="12"
+                            Padding="14,12"
+                            Margin="0,0,0,18"
+                            Visibility="{Binding HasOnlineConnections, Converter={StaticResource BoolToVis}}">
+                        <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding OnlineConnections}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,4" Background="Transparent" ToolTip="{Binding TooltipText}" ToolTipService.InitialShowDelay="150">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0"
+                                                        Orientation="Horizontal"
+                                                        VerticalAlignment="Center"
+                                                        Height="18">
+                                                <Rectangle Width="4" Height="6" RadiusX="1" RadiusY="1"
+                                                           VerticalAlignment="Bottom" Margin="0,0,2.5,0"
+                                                           Fill="{Binding Bar1Brush}" />
+                                                <Rectangle Width="4" Height="10" RadiusX="1" RadiusY="1"
+                                                           VerticalAlignment="Bottom" Margin="0,0,2.5,0"
+                                                           Fill="{Binding Bar2Brush}" />
+                                                <Rectangle Width="4" Height="14" RadiusX="1" RadiusY="1"
+                                                           VerticalAlignment="Bottom" Margin="0,0,2.5,0"
+                                                           Fill="{Binding Bar3Brush}" />
+                                                <Rectangle Width="4" Height="18" RadiusX="1" RadiusY="1"
+                                                           VerticalAlignment="Bottom"
+                                                           Fill="{Binding Bar4Brush}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding DisplayName}"
+                                                       Foreground="#FFFFFF"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Margin="10,0,0,0" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+
+                    <!-- Settings Button -->
+                    <Button Style="{StaticResource SettingsButtonStyle}"
+                            HorizontalAlignment="Left"
+                            Margin="0,0,0,8"
+                            Click="OnOpenSettingsClick">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"
+                                  Fill="#CBD5E1"
+                                  Width="28" Height="28"
+                                  Stretch="Uniform"
+                                  Margin="0,0,12,0" />
+                            <TextBlock Text="Settings"
+                                       FontSize="14"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </Grid>
 
             <!-- CENTER COLUMN: Pure Black Chat Card -->
@@ -449,10 +559,11 @@
                 </Grid>
             </Border>
 
-            <!-- RIGHT COLUMN: Child Selector + 10s Screen Preview + Activity Log + Manage Tasks -->
+            <!-- RIGHT COLUMN: Child Selector + 10s Screen Preview + Voice/Mic + Camera + Activity Log + Manage Tasks -->
             <Border Grid.Column="2" Background="#000000" Padding="18">
                 <Grid>
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -476,8 +587,9 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
-                                <!-- Child ComboBox -->
-                                <ComboBox Grid.Column="0"
+                                <!-- Child ComboBox (Right-click any item to remove child) -->
+                                <ComboBox x:Name="ChildSelectorComboBox"
+                                          Grid.Column="0"
                                           ItemsSource="{Binding Devices}"
                                           SelectedItem="{Binding SelectedDevice}"
                                           DisplayMemberPath="DisplayName"
@@ -487,7 +599,15 @@
                                           FontWeight="SemiBold"
                                           BorderThickness="0"
                                           VerticalContentAlignment="Center"
-                                          Cursor="Hand" />
+                                          ToolTip="Child Selection (right click to remove a child)"
+                                          Cursor="Hand">
+                                    <ComboBox.ItemContainerStyle>
+                                        <Style TargetType="ComboBoxItem">
+                                            <Setter Property="ToolTip" Value="Right click to remove a child" />
+                                            <EventSetter Event="PreviewMouseRightButtonUp" Handler="OnChildDropdownItemRightClick" />
+                                        </Style>
+                                    </ComboBox.ItemContainerStyle>
+                                </ComboBox>
 
                                 <!-- Online/Offline Status Pill -->
                                 <Border Grid.Column="1"
@@ -527,10 +647,10 @@
                     <!-- 10-Second Child Screen Preview (Click to open Locked Live Viewer) -->
                     <Border Grid.Row="1"
                             Background="#111111"
-                            Height="186"
-                            Margin="0,0,0,18"
+                            Height="178"
+                            Margin="0,0,0,16"
                             Cursor="Hand"
-                            ToolTip="Click to open live screen (Locked / View-Only)"
+                            ToolTip="Click to open live screen (View Mode)"
                             MouseLeftButtonUp="OnPreviewClick">
                         <Grid>
                             <TextBlock Text="Screen preview refreshes every 10s when online"
@@ -548,7 +668,7 @@
                     </Border>
 
                     <!-- Parent Voice & Child Mic Row (2 buttons) -->
-                    <Grid Grid.Row="2" Margin="0,0,0,14">
+                    <Grid Grid.Row="2" Margin="0,0,0,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
@@ -569,29 +689,55 @@
                                 Click="OnListenMicToggleClick" />
                     </Grid>
 
+                    <!-- Voice & Mic Amplification Sliders (100% normal at left -> 400% boosted at right) -->
+                    <Grid Grid.Row="3" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Slider Grid.Column="0"
+                                Style="{StaticResource DashboardSliderStyle}"
+                                Minimum="1.0"
+                                Maximum="4.0"
+                                SmallChange="0.1"
+                                LargeChange="0.5"
+                                Value="{Binding ParentVoiceGain, Mode=TwoWay}"
+                                ToolTip="{Binding ParentVoiceGainTooltip}"
+                                Margin="4,0,10,0" />
+                        <Slider Grid.Column="1"
+                                Style="{StaticResource DashboardSliderStyle}"
+                                Minimum="1.0"
+                                Maximum="4.0"
+                                SmallChange="0.1"
+                                LargeChange="0.5"
+                                Value="{Binding ChildMicGain, Mode=TwoWay}"
+                                ToolTip="{Binding ChildMicGainTooltip}"
+                                Margin="10,0,4,0" />
+                    </Grid>
+
                     <!-- Access Camera Button -->
                     <Button x:Name="ViewCameraBtn"
-                            Grid.Row="3"
+                            Grid.Row="4"
                             Content="Access camera"
                             Style="{StaticResource DashboardGrayBtn}"
                             Margin="0,0,0,14"
                             Click="OnViewCameraToggleClick" />
 
                     <!-- View Activity Log Button -->
-                    <Button Grid.Row="4"
+                    <Button Grid.Row="5"
                             Content="View activity log"
                             Style="{StaticResource DashboardGrayBtn}"
                             Margin="0,0,0,14"
                             Click="OnViewActivityLogClick" />
 
                     <!-- Manage Tasks Placeholder Button -->
-                    <Button Grid.Row="5"
+                    <Button Grid.Row="6"
                             Content="Manage tasks"
                             Style="{StaticResource DashboardGrayBtn}"
                             Click="OnManageTasksClick" />
 
                     <!-- Bottom Row: Status Message + Manual Refresh Button at Right-Bottom Corner -->
-                    <Grid Grid.Row="6" VerticalAlignment="Bottom">
+                    <Grid Grid.Row="7" VerticalAlignment="Bottom">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -643,6 +789,14 @@
                                   DisplayMemberPath="Label"
                                   Height="38"
                                   FontSize="13.5"
+                                  Margin="0,0,0,16" />
+
+                        <CheckBox Content="Send notification when the child is online"
+                                  IsChecked="{Binding NotifyChildOnline, Mode=TwoWay}"
+                                  Foreground="#E2E8F0"
+                                  FontSize="13"
+                                  VerticalContentAlignment="Center"
+                                  Cursor="Hand"
                                   Margin="0,0,0,22" />
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -760,6 +914,25 @@
                         <TextBlock Text="Tasks feature coming soon. You will be able to assign tasks and reward points here."
                                    Foreground="#94A3B8" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,20" />
                         <Button Content="Close" Style="{StaticResource CherivaPrimaryBtn}" HorizontalAlignment="Right" Click="OnCloseModalsClick" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- 5. REMOVE CHILD CONFIRMATION MODAL -->
+            <Grid Grid.ColumnSpan="3"
+                  Visibility="{Binding ShowRemoveChildModal, Converter={StaticResource BoolToVis}}"
+                  Background="#B0000000"
+                  Panel.ZIndex="25">
+                <Border Background="#161616" BorderBrush="#2D2D2D" BorderThickness="1" CornerRadius="6"
+                        Width="400" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24">
+                    <StackPanel>
+                        <TextBlock Text="Remove Child Device" Foreground="#F8FAFC" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10" />
+                        <TextBlock Text="{Binding RemoveChildPromptText}"
+                                   Foreground="#CBD5E1" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,22" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Cancel" Style="{StaticResource CherivaSecondaryBtn}" Click="OnCancelRemoveChildClick" Margin="0,0,10,0" />
+                            <Button Content="Remove" Style="{StaticResource CherivaDangerBtn}" Click="OnConfirmRemoveChildClick" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </Grid>

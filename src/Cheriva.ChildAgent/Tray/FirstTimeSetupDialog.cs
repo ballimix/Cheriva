@@ -147,7 +147,7 @@ public sealed class FirstTimeSetupDialog : Form
             {
                 Image = _logoImg,
                 SizeMode = PictureBoxSizeMode.Zoom,
-                Location = new Point(formX + formW - logoW, 96),
+                Location = new Point(formX + formW - logoW, 92),
                 Size = new Size(logoW, logoH),
                 BackColor = Color.FromArgb(12, 12, 12)
             };
@@ -159,13 +159,13 @@ public sealed class FirstTimeSetupDialog : Form
             Text = "Pairing Code:",
             ForeColor = Color.FromArgb(203, 213, 225),
             Font = new Font("Segoe UI", 9f),
-            Location = new Point(formX, 174),
+            Location = new Point(formX, 168),
             Size = new Size(formW, 18),
             TextAlign = ContentAlignment.MiddleRight
         };
         _codeBox = new TextBox
         {
-            Location = new Point(formX, 196),
+            Location = new Point(formX, 190),
             Width = formW,
             BackColor = Color.FromArgb(214, 223, 232),
             ForeColor = Color.FromArgb(15, 23, 42),
@@ -178,14 +178,14 @@ public sealed class FirstTimeSetupDialog : Form
             Text = "Relay URL:",
             ForeColor = Color.FromArgb(203, 213, 225),
             Font = new Font("Segoe UI", 9f),
-            Location = new Point(formX, 240),
+            Location = new Point(formX, 234),
             Size = new Size(formW, 18),
             TextAlign = ContentAlignment.MiddleRight
         };
         _serverUrlBox = new TextBox
         {
-            Text = currentServerUrl,
-            Location = new Point(formX, 262),
+            Text = string.IsNullOrWhiteSpace(currentServerUrl) ? "https://localhost:8443" : currentServerUrl,
+            Location = new Point(formX, 256),
             Width = formW,
             BackColor = Color.FromArgb(214, 223, 232),
             ForeColor = Color.FromArgb(15, 23, 42),
@@ -193,10 +193,20 @@ public sealed class FirstTimeSetupDialog : Form
             Font = new Font("Segoe UI", 10.5f)
         };
 
+        var urlHintLabel = new Label
+        {
+            Text = "e.g. https://localhost:8443 or https://...trycloudflare.com",
+            ForeColor = Color.FromArgb(148, 163, 184),
+            Font = new Font("Segoe UI", 8f),
+            Location = new Point(formX, 286),
+            Size = new Size(formW, 18),
+            TextAlign = ContentAlignment.MiddleRight
+        };
+
         _pairButton = new Button
         {
             Text = "Pair",
-            Location = new Point(formX + formW - 116, 316),
+            Location = new Point(formX + formW - 116, 318),
             Width = 116,
             Height = 36,
             BackColor = Color.FromArgb(94, 102, 110),
@@ -220,7 +230,7 @@ public sealed class FirstTimeSetupDialog : Form
 
         var versionLabel = new Label
         {
-            Text = "version 0.1.2",
+            Text = "version 0.1.3",
             ForeColor = Color.FromArgb(148, 163, 184),
             Font = new Font("Segoe UI", 9f, FontStyle.Bold),
             Location = new Point(formX, Height - 32),
@@ -235,7 +245,7 @@ public sealed class FirstTimeSetupDialog : Form
             e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
         };
 
-        Controls.AddRange([titleBar, leftPanel, codeLabel, _codeBox, urlLabel, _serverUrlBox, _pairButton, _statusLabel, versionLabel]);
+        Controls.AddRange([titleBar, leftPanel, codeLabel, _codeBox, urlLabel, _serverUrlBox, urlHintLabel, _pairButton, _statusLabel, versionLabel]);
     }
 
     private void DragWindow(object? sender, MouseEventArgs e)

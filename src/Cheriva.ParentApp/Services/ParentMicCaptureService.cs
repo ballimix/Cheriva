@@ -3,13 +3,21 @@ using NAudio.Wave;
 namespace Cheriva.ParentApp.Services;
 
 /// <summary>
-/// Captures the parent's local microphone (24 kHz, 16-bit mono PCM) for one-way push-to-talk voice to the child laptop.
+/// Captures the parent's local microphone (24 kHz, 16-bit mono PCM) for one-way push-to-talk voice to the child laptop,
+/// with optional software gain amplification (1.0x normal up to 4.0x boosted) and soft limiting to prevent harsh clipping.
 /// </summary>
 public sealed class ParentMicCaptureService : IDisposable
 {
     private readonly object _gate = new();
     private WaveInEvent? _waveIn;
+    private float _gain = 1.0f;
     private bool _disposed;
+
+    public float Gain
+    {
+        get => Volatile.Read(ref _gain);
+        set => Volatile.Write(ref _gain, Math.Clamp(value, 1.0f, 4.0f));
+    }
 
     public bool IsCapturing
     {
@@ -81,7 +89,32 @@ public sealed class ParentMicCaptureService : IDisposable
     {
         if (e.BytesRecorded <= 0) return;
         byte[] copy = new byte[e.BytesRecorded];
-        Buffer.BlockCopy(e.Buffer, 0, copy, 0, e.BytesRecorded);
+        float gain = Gain;
+
+        if (gain <= 1.001f)
+        {
+            Buffer.BlockCopy(e.Buffer, 0, copy, 0, e.BytesRecorded);
+        }
+        else
+        {
+            int samples = e.BytesRecorded / 2;
+            for (int i = 0; i < samples; i++)
+            {
+                short raw = (short)(e.Buffer[i * 2] | (e.Buffer[i * 2 + 1] << 8));
+                double scaled = (raw / 32768.0) * gain;
+                // Smooth soft-limiter above 0.85 so amplified speech stays clear without crackling
+                if (Math.Abs(scaled) > 0.85)
+                {
+                    double sign = Math.Sign(scaled);
+                    double excess = Math.Abs(scaled) - 0.85;
+                    scaled = sign * (0.85 + 0.15 * Math.Tanh(excess / 0.15));
+                }
+                int sampleInt = (int)Math.Clamp(Math.Round(scaled * 32767.0), short.MinValue, short.MaxValue);
+                copy[i * 2] = (byte)(sampleInt & 0xFF);
+                copy[i * 2 + 1] = (byte)((sampleInt >> 8) & 0xFF);
+            }
+        }
+
         AudioCaptured?.Invoke(copy);
     }
 

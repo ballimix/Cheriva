@@ -164,13 +164,14 @@ public sealed class ClientSocket
 }
 
 /// <summary>
-/// Thread-safe registry of connected Child Agents, Parent Desktop clients, lock states, and active assistance sessions.
+/// Thread-safe registry of connected Child Agents, Parent Desktop clients, lock states, latencies, and active assistance sessions.
 /// </summary>
 public sealed class ConnectionRegistry
 {
     private readonly ConcurrentDictionary<string, ClientSocket> _agents = new();
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, ClientSocket>> _parents = new();
     private readonly ConcurrentDictionary<string, DeviceSessionState> _deviceLockStates = new();
+    private readonly ConcurrentDictionary<string, int> _deviceLatencies = new();
     private readonly ConcurrentDictionary<Guid, ActiveSessionState> _sessions = new();
     private readonly ConcurrentDictionary<Guid, (string DeviceId, string ParentAccountId)> _voiceSessions = new();
     private readonly ConcurrentDictionary<Guid, (string DeviceId, string ParentAccountId)> _childMicSessions = new();
@@ -190,16 +191,33 @@ public sealed class ConnectionRegistry
             client.StopScreenPump();
         }
         _deviceLockStates[deviceId] = DeviceSessionState.Unknown;
+        _deviceLatencies.TryRemove(deviceId, out _);
     }
 
-    public string RegisterParent(string parentAccountId, WebSocket socket)
+    public async Task DisconnectAgentAsync(string deviceId)
+    {
+        if (_agents.TryRemove(deviceId, out var client))
+        {
+            client.StopScreenPump();
+            try
+            {
+                if (client.Socket.State == WebSocketState.Open)
+                    await client.Socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Device removed", CancellationToken.None);
+            }
+            catch { }
+        }
+        _deviceLockStates.TryRemove(deviceId, out _);
+        _deviceLatencies.TryRemove(deviceId, out _);
+    }
+
+    public (string ConnId, ClientSocket Client) RegisterParent(string parentAccountId, WebSocket socket)
     {
         string connId = Guid.NewGuid().ToString("N");
         var client = new ClientSocket { Socket = socket };
         client.StartScreenPump();
         var map = _parents.GetOrAdd(parentAccountId, _ => new ConcurrentDictionary<string, ClientSocket>());
         map[connId] = client;
-        return connId;
+        return (connId, client);
     }
 
     public void UnregisterParent(string parentAccountId, string connId)
@@ -221,6 +239,12 @@ public sealed class ConnectionRegistry
 
     public DeviceSessionState GetDeviceLockState(string deviceId) =>
         _deviceLockStates.TryGetValue(deviceId, out var state) ? state : DeviceSessionState.Unknown;
+
+    public void SetDeviceLatency(string deviceId, int latencyMs) =>
+        _deviceLatencies[deviceId] = Math.Max(1, latencyMs);
+
+    public bool TryGetDeviceLatency(string deviceId, out int latencyMs) =>
+        _deviceLatencies.TryGetValue(deviceId, out latencyMs);
 
     public void UpsertSession(Guid sessionGuid, ActiveSessionState state) =>
         _sessions[sessionGuid] = state;

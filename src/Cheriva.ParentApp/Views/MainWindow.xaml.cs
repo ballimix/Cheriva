@@ -2,6 +2,7 @@ using System.IO;
 using System.Threading.Channels;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -73,6 +74,12 @@ public partial class MainWindow : Window
         _vm = new MainViewModel(_relay, _cache);
         DataContext = _vm;
 
+        _parentMic.Gain = (float)_vm.ParentVoiceGain;
+        _childMicPlayer.Gain = (float)_vm.ChildMicGain;
+        _vm.ParentVoiceGainChanged += gain => _parentMic.Gain = gain;
+        _vm.ChildMicGainChanged += gain => _childMicPlayer.Gain = gain;
+        _vm.ChildCameOnlineNotificationRequested += OnChildCameOnlineNotificationRequested;
+
         _vm.ChatMessages.CollectionChanged += (_, _) =>
             Dispatcher.InvokeAsync(() => ChatScrollViewer?.ScrollToEnd());
 
@@ -90,6 +97,7 @@ public partial class MainWindow : Window
 
         Closed += async (_, _) =>
         {
+            _vm.ChildCameOnlineNotificationRequested -= OnChildCameOnlineNotificationRequested;
             _relay.ChildMicConsentReceived -= OnChildMicConsentReceived;
             _relay.ChildMicFrameReceived -= OnChildMicFrameReceived;
             _relay.ChildMicStopped -= OnChildMicStopped;
@@ -101,6 +109,21 @@ public partial class MainWindow : Window
             _parentMic.Dispose();
             _relay.Dispose();
         };
+    }
+
+    private void OnChildCameOnlineNotificationRequested(string deviceId, string displayName)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            var toast = new OnlineNotificationWindow(displayName, () =>
+            {
+                if (WindowState == WindowState.Minimized)
+                    WindowState = WindowState.Normal;
+                Activate();
+                _vm.SelectDeviceById(deviceId);
+            });
+            toast.Show();
+        });
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -169,6 +192,22 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnChildDropdownItemRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is ComboBoxItem item && item.DataContext is DeviceItemViewModel device)
+        {
+            e.Handled = true;
+            ChildSelectorComboBox.IsDropDownOpen = false;
+            _vm.RequestRemoveDevice(device);
+        }
+    }
+
+    private void OnCancelRemoveChildClick(object sender, RoutedEventArgs e) =>
+        _vm.CancelRemoveDevice();
+
+    private async void OnConfirmRemoveChildClick(object sender, RoutedEventArgs e) =>
+        await _vm.ConfirmRemoveDeviceAsync();
+
     private async void OnPreviewClick(object sender, MouseButtonEventArgs e)
     {
         if (_vm.SelectedDevice is null || !_vm.SelectedDevice.IsOnline)
@@ -182,6 +221,7 @@ public partial class MainWindow : Window
         _vm.NotifyLiveViewerOpened();
         viewer.Closed += (_, _) => _vm.NotifyLiveViewerClosed();
         viewer.Show();
+        CameraViewerWindow.BringAllToFront();
         await _relay.StartRemoteSessionAsync(_vm.SelectedDevice.DeviceId, RemoteAssistanceMode.ViewOnly, sessionId);
     }
 
@@ -218,6 +258,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        _parentMic.Gain = (float)_vm.ParentVoiceGain;
         if (!_parentMic.TryStart(out string? err))
         {
             _vm.StatusMessage = err ?? "Microphone not available.";
@@ -339,6 +380,7 @@ public partial class MainWindow : Window
                 return;
             }
 
+            _childMicPlayer.Gain = (float)_vm.ChildMicGain;
             _childMicPlayer.Start();
             ListenMicBtn.Content = "Listening... (Stop)";
             ListenMicBtn.Background = new SolidColorBrush(Color.FromRgb(22, 163, 74));
@@ -445,6 +487,7 @@ public partial class MainWindow : Window
                 Dispatcher.Invoke(ResetChildCameraUi);
             });
             _cameraWindow.Show();
+            CameraViewerWindow.BringAllToFront();
         });
     }
 
@@ -484,5 +527,6 @@ public partial class MainWindow : Window
         _vm.ShowAddChildModal = false;
         _vm.ShowActivityModal = false;
         _vm.ShowTasksModal = false;
+        _vm.CancelRemoveDevice();
     }
 }

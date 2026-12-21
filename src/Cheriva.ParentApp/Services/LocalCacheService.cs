@@ -58,6 +58,16 @@ public sealed class LocalCacheService
         await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 
+    public async Task DeleteSettingAsync(string key)
+    {
+        await using var conn = new SqliteConnection(_connectionString);
+        await conn.OpenAsync().ConfigureAwait(false);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM ParentSettings WHERE Key = $k;";
+        cmd.Parameters.AddWithValue("$k", key);
+        await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+
     public async Task SaveSevenDayReportAsync(SevenDayReport report)
     {
         await using var conn = new SqliteConnection(_connectionString);

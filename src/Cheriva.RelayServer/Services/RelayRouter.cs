@@ -18,6 +18,8 @@ public sealed class RelayRouter
     private readonly RelayRepository _repo;
     private readonly ILogger<RelayRouter> _logger;
 
+    private sealed record HeartbeatPayload(DateTimeOffset TimestampUtc, int? LatencyMs = null);
+
     public RelayRouter(ConnectionRegistry registry, RelayRepository repo, ILogger<RelayRouter> logger)
     {
         _registry = registry;
@@ -50,13 +52,31 @@ public sealed class RelayRouter
 
     public async Task HandleParentConnectionAsync(string parentAccountId, WebSocket socket, string remoteIp, CancellationToken ct)
     {
-        string connId = _registry.RegisterParent(parentAccountId, socket);
+        var (connId, parentClient) = _registry.RegisterParent(parentAccountId, socket);
         await _repo.AddAuditLogAsync(Roles.Parent, parentAccountId, null, "ParentConnected", "Success", "Parent WebSocket established", remoteIp);
+
+        // Push any cached connection quality readings for currently online devices
+        try
+        {
+            var devices = await _repo.GetDevicesForParentAsync(parentAccountId);
+            foreach (var d in devices)
+            {
+                if (d.IsOnline && _registry.TryGetDeviceLatency(d.DeviceId, out int latencyMs))
+                {
+                    string qMsg = WireEnvelope.Serialize(
+                        MessageType.DeviceConnectionQuality,
+                        new { DeviceId = d.DeviceId, LatencyMs = latencyMs },
+                        targetDeviceId: d.DeviceId);
+                    await parentClient.SendTextAsync(qMsg, ct);
+                }
+            }
+        }
+        catch { }
 
         try
         {
             await ReceiveLoopAsync(socket,
-                onText: json => HandleParentTextAsync(parentAccountId, socket, json, remoteIp, ct),
+                onText: json => HandleParentTextAsync(parentAccountId, parentClient, json, remoteIp, ct),
                 onBinary: bytes => HandleParentBinaryAsync(parentAccountId, bytes, ct),
                 ct);
         }
@@ -85,6 +105,26 @@ public sealed class RelayRouter
 
             case MessageType.Heartbeat:
                 await _repo.UpdateDevicePresenceAsync(deviceId, isOnline: true);
+                var hb = envelope.DeserializePayload<HeartbeatPayload>();
+                if (hb is not null)
+                {
+                    var agentSock = _registry.GetAgent(deviceId);
+                    if (agentSock is not null)
+                    {
+                        string ack = WireEnvelope.Serialize(MessageType.HeartbeatAck, new { hb.TimestampUtc });
+                        await agentSock.SendTextAsync(ack, ct);
+                    }
+                    if (hb.LatencyMs.HasValue)
+                    {
+                        int ms = Math.Max(1, hb.LatencyMs.Value);
+                        _registry.SetDeviceLatency(deviceId, ms);
+                        string qualityMsg = WireEnvelope.Serialize(
+                            MessageType.DeviceConnectionQuality,
+                            new { DeviceId = deviceId, LatencyMs = ms },
+                            targetDeviceId: deviceId);
+                        await BroadcastToParentAsync(parentAccountId, qualityMsg, ct);
+                    }
+                }
                 break;
 
             case MessageType.SessionLockStateChanged:
@@ -170,10 +210,24 @@ public sealed class RelayRouter
         }
     }
 
-    private async Task HandleParentTextAsync(string parentAccountId, WebSocket senderSocket, string json, string remoteIp, CancellationToken ct)
+    private async Task HandleParentTextAsync(string parentAccountId, ClientSocket parentClient, string json, string remoteIp, CancellationToken ct)
     {
         var envelope = WireEnvelope.Deserialize(json);
-        if (envelope is null || string.IsNullOrWhiteSpace(envelope.TargetDeviceId))
+        if (envelope is null)
+            return;
+
+        if (envelope.Type == MessageType.Heartbeat)
+        {
+            var hb = envelope.DeserializePayload<HeartbeatPayload>();
+            if (hb is not null)
+            {
+                string ack = WireEnvelope.Serialize(MessageType.HeartbeatAck, new { hb.TimestampUtc });
+                await parentClient.SendTextAsync(ack, ct);
+            }
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(envelope.TargetDeviceId))
             return;
 
         string targetDeviceId = envelope.TargetDeviceId;
@@ -189,7 +243,7 @@ public sealed class RelayRouter
         if (agentSocket is null)
         {
             string offlineErr = WireEnvelope.Serialize(MessageType.Error, new { Message = "Target device is currently offline." }, targetDeviceId, envelope.SessionId, envelope.CorrelationId);
-            await new ClientSocket { Socket = senderSocket }.SendTextAsync(offlineErr, ct);
+            await parentClient.SendTextAsync(offlineErr, ct);
             return;
         }
 
@@ -203,7 +257,7 @@ public sealed class RelayRouter
             {
                 await _repo.AddAuditLogAsync(Roles.Parent, parentAccountId, targetDeviceId, "InteractiveControlRequest", "BlockedOnLock", "Device Windows session is locked", remoteIp);
                 string denied = WireEnvelope.Serialize(MessageType.Error, new { Message = "Interactive remote assistance is disabled while the Windows session is locked." }, targetDeviceId, req.SessionId, envelope.CorrelationId);
-                await new ClientSocket { Socket = senderSocket }.SendTextAsync(denied, ct);
+                await parentClient.SendTextAsync(denied, ct);
                 return;
             }
 

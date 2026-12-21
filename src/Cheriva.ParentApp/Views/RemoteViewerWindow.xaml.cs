@@ -41,14 +41,15 @@ public partial class RemoteViewerWindow : Window
     private bool _interactiveActive;
     private bool _unlockPending;
     private bool _audioEnabled;
-    private bool _audioHighLevel;
     private bool _isFullScreen;
     private WindowState _restoreState = WindowState.Normal;
     private DateTime _lastMoveSentUtc = DateTime.MinValue;
-    private DateTime _lastAudioIconUpdateUtc = DateTime.MinValue;
 
     private BitmapImage? _pendingFrame;
     private int _uiRenderScheduled;
+
+    private static readonly Geometry MaximizeGeometry = Geometry.Parse("M 1,1 L 9,1 L 9,9 L 1,9 Z");
+    private static readonly Geometry RestoreGeometry = Geometry.Parse("M 1,3 L 7,3 L 7,9 L 1,9 Z M 3,3 L 3,1 L 9,1 L 9,7 L 7,7");
 
     private static readonly Geometry LockedGeometry = Geometry.Parse(
         "M18,8H17V6A5,5 0 0,0 7,6V8H6A2,2 0 0,0 4,10V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V10A2,2 0 0,0 18,8M8.9,6C8.9,4.29 10.29,2.9 12,2.9C13.71,2.9 15.1,4.29 15.1,6V8H8.9V6M18,20H6V10H18V20Z");
@@ -86,8 +87,24 @@ public partial class RemoteViewerWindow : Window
         _interactiveActive = false; // Always starts locked (View-Only)
 
         Title = $"Cheriva — {deviceName}";
+        _audioPlayer.Gain = (float)(StreamVolumeSlider.Value / 100.0);
         UpdateLockUi(isUnlocked: false, pending: false);
-        UpdateSoundUi(enabled: false, highLevel: false);
+        UpdateSoundUi();
+
+        StateChanged += (_, _) =>
+        {
+            if (_isFullScreen) return;
+            bool isMax = WindowState == WindowState.Maximized;
+            RootGrid.Margin = isMax ? new Thickness(7) : new Thickness(0);
+            MaxRestoreIcon.Data = isMax ? RestoreGeometry : MaximizeGeometry;
+            MaxRestoreBtn.ToolTip = isMax ? "Restore" : "Maximize";
+        };
+
+        Activated += (_, _) =>
+        {
+            // Keep any open CameraViewerWindow in the prior layer above the stream window (especially in fullscreen)
+            CameraViewerWindow.BringAllToFront();
+        };
 
         _relay.ScreenFrameReceived += OnScreenFrameReceived;
         _relay.AudioFrameReceived += OnAudioFrameReceived;
@@ -150,22 +167,43 @@ public partial class RemoteViewerWindow : Window
             LockIconPath.Data = LockedGeometry;
             LockIconPath.Fill = new SolidColorBrush(Color.FromRgb(245, 158, 11));
             LockLabel.Text = "Locked (Click to Unlock)";
-            SessionBanner.Text = $"{_deviceName} — View-Only Mode (F3 to unlock, Alt+Enter full screen)";
+            SessionBanner.Text = $"{_deviceName} — View Mode (F3 to unlock, Alt+Enter full screen)";
         }
     }
 
-    private void UpdateSoundUi(bool enabled, bool highLevel)
+    private void UpdateSoundUi()
     {
-        if (!enabled)
+        if (SoundIconImage is null || SoundToggleBtn is null || StreamVolumeSlider is null) return;
+
+        int vol = (int)Math.Round(StreamVolumeSlider.Value);
+        StreamVolumeSlider.ToolTip = $"Stream volume ({vol}%)";
+
+        bool enabled;
+        lock (_sessionLock) enabled = _audioEnabled;
+
+        if (!enabled || vol <= 0)
         {
             SoundIconImage.Source = MuteIcon;
-            SoundToggleBtn.ToolTip = "Stream sound off (click to unmute)";
+            SoundToggleBtn.ToolTip = enabled
+                ? "Stream sound at 0% (click to mute)"
+                : "Stream sound off (click to unmute)";
+        }
+        else if (vol < 50)
+        {
+            SoundIconImage.Source = SoundLowIcon;
+            SoundToggleBtn.ToolTip = $"Stream sound on ({vol}%) — click to mute";
         }
         else
         {
-            SoundIconImage.Source = highLevel ? SoundHighIcon : SoundLowIcon;
-            SoundToggleBtn.ToolTip = "Stream sound on (click to mute)";
+            SoundIconImage.Source = SoundHighIcon;
+            SoundToggleBtn.ToolTip = $"Stream sound on ({vol}%) — click to mute";
         }
+    }
+
+    private void OnStreamVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        _audioPlayer.Gain = (float)(e.NewValue / 100.0);
+        UpdateSoundUi();
     }
 
     private async void OnSoundToggleClick(object sender, RoutedEventArgs e)
@@ -175,22 +213,23 @@ public partial class RemoteViewerWindow : Window
         lock (_sessionLock)
         {
             _audioEnabled = !_audioEnabled;
-            _audioHighLevel = false;
             enableNow = _audioEnabled;
             sid = _sessionId;
         }
 
         if (enableNow)
         {
+            if (StreamVolumeSlider.Value <= 0)
+                StreamVolumeSlider.Value = 50;
+            _audioPlayer.Gain = (float)(StreamVolumeSlider.Value / 100.0);
             _audioPlayer.Start();
-            UpdateSoundUi(enabled: true, highLevel: false);
         }
         else
         {
             _audioPlayer.Stop();
-            UpdateSoundUi(enabled: false, highLevel: false);
         }
 
+        UpdateSoundUi();
         await _relay.SetRemoteAudioAsync(_deviceId, sid, enableNow);
         ScreenImage.Focus();
     }
@@ -206,23 +245,7 @@ public partial class RemoteViewerWindow : Window
         }
 
         if (!enabled || sessionId != activeSid) return;
-
-        double level = _audioPlayer.AddSamplesAndGetLevel(pcmBytes);
-        bool high = level > 0.04;
-
-        var now = DateTime.UtcNow;
-        if (high != _audioHighLevel && (now - _lastAudioIconUpdateUtc).TotalMilliseconds >= 150)
-        {
-            _audioHighLevel = high;
-            _lastAudioIconUpdateUtc = now;
-            _ = Dispatcher.InvokeAsync(() =>
-            {
-                bool stillEnabled;
-                lock (_sessionLock) stillEnabled = _audioEnabled;
-                if (stillEnabled)
-                    UpdateSoundUi(enabled: true, highLevel: high);
-            }, DispatcherPriority.Background);
-        }
+        _audioPlayer.AddSamplesAndGetLevel(pcmBytes);
     }
 
     private async void OnLockToggleClick(object sender, RoutedEventArgs e) =>
@@ -277,7 +300,8 @@ public partial class RemoteViewerWindow : Window
 
         if (_isFullScreen)
         {
-            _restoreState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState;
+            _restoreState = WindowState;
+            RootGrid.Margin = new Thickness(0);
             TitleBarGrid.Visibility = Visibility.Collapsed;
             ControlToolbar.Visibility = Visibility.Collapsed;
             TitleBarRow.Height = new GridLength(0);
@@ -287,6 +311,8 @@ public partial class RemoteViewerWindow : Window
             WindowState = WindowState.Normal;
             WindowState = WindowState.Maximized;
             Topmost = true;
+            // Ensure any open camera window remains in the layer above fullscreen stream
+            Dispatcher.InvokeAsync(CameraViewerWindow.BringAllToFront, DispatcherPriority.Render);
         }
         else
         {
@@ -297,7 +323,20 @@ public partial class RemoteViewerWindow : Window
             TitleBarRow.Height = new GridLength(36);
             TitleBarGrid.Visibility = Visibility.Visible;
             ControlToolbar.Visibility = Visibility.Visible;
-            WindowState = _restoreState;
+            WindowState = WindowState.Normal;
+            if (_restoreState == WindowState.Maximized)
+            {
+                WindowState = WindowState.Maximized;
+                RootGrid.Margin = new Thickness(7);
+                MaxRestoreIcon.Data = RestoreGeometry;
+                MaxRestoreBtn.ToolTip = "Restore";
+            }
+            else
+            {
+                RootGrid.Margin = new Thickness(0);
+                MaxRestoreIcon.Data = MaximizeGeometry;
+                MaxRestoreBtn.ToolTip = "Maximize";
+            }
         }
 
         ScreenImage.Focus();
@@ -445,7 +484,7 @@ public partial class RemoteViewerWindow : Window
                     _interactiveActive = false;
                 }
                 UpdateLockUi(isUnlocked: false);
-                SessionBanner.Text = $"{_deviceName} — Unlock declined ({consent.Reason ?? "declined"}). Staying in View-Only mode.";
+                SessionBanner.Text = $"{_deviceName} — Unlock declined ({consent.Reason ?? "declined"}). Staying in View Mode.";
                 Guid fallbackSid = await _relay.StartRemoteSessionAsync(_deviceId, RemoteAssistanceMode.ViewOnly);
                 lock (_sessionLock) _sessionId = fallbackSid;
             }
@@ -470,7 +509,7 @@ public partial class RemoteViewerWindow : Window
                 _audioEnabled = false;
             }
             UpdateLockUi(isUnlocked: false);
-            UpdateSoundUi(enabled: false, highLevel: false);
+            UpdateSoundUi();
             MessageBox.Show(reason, "Session Revoked", MessageBoxButton.OK, MessageBoxImage.Warning);
             Close();
         });
@@ -529,7 +568,7 @@ public partial class RemoteViewerWindow : Window
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
 
-        // Alt+Enter toggles true edge-to-edge full screen
+        // Alt+Enter toggles true edge-to-edge full screen (navigation buttons and taskbar hidden)
         if (key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Alt) != 0)
         {
             e.Handled = true;
@@ -585,8 +624,15 @@ public partial class RemoteViewerWindow : Window
     private void OnMinimizeClick(object sender, RoutedEventArgs e) =>
         WindowState = WindowState.Minimized;
 
-    private void OnMaximizeRestoreClick(object sender, RoutedEventArgs e) =>
-        ToggleFullScreen();
+    private void OnMaximizeRestoreClick(object sender, RoutedEventArgs e)
+    {
+        if (_isFullScreen)
+        {
+            ToggleFullScreen();
+            return;
+        }
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
 
     private async void OnCameraToggleClick(object sender, RoutedEventArgs e)
     {

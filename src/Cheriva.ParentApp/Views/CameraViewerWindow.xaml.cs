@@ -1,5 +1,7 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 using Cheriva.ParentApp.Services;
 
@@ -7,6 +9,14 @@ namespace Cheriva.ParentApp.Views;
 
 public partial class CameraViewerWindow : Window
 {
+    private static readonly IntPtr HwndTopmost = new(-1);
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoActivate = 0x0010;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+
     private readonly ParentRelayClient _relay;
     private readonly string _deviceId;
     private readonly Guid _sessionId;
@@ -20,6 +30,7 @@ public partial class CameraViewerWindow : Window
         _sessionId = sessionId;
         _onClosedCallback = onClosedCallback;
 
+        Topmost = true;
         Title = $"Cheriva — {deviceName} Camera";
         CameraBanner.Text = $"{deviceName} — Live Camera";
 
@@ -33,6 +44,28 @@ public partial class CameraViewerWindow : Window
             _onClosedCallback();
             await _relay.StopChildCameraAsync(_deviceId, _sessionId);
         };
+    }
+
+    public void BringAboveFullscreen()
+    {
+        Topmost = true;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero)
+        {
+            SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+        }
+    }
+
+    public static void BringAllToFront()
+    {
+        if (Application.Current is null) return;
+        foreach (Window win in Application.Current.Windows)
+        {
+            if (win is CameraViewerWindow cam && cam.IsVisible)
+            {
+                cam.BringAboveFullscreen();
+            }
+        }
     }
 
     private void OnCameraFrameReceived(Guid sessionId, byte[] jpegBytes)

@@ -50,6 +50,9 @@ public sealed class ParentRelayClient : IDisposable
     public bool IsConnected => _ws?.State == WebSocketState.Open;
 
     public event Action<string, bool, DeviceSessionState, DateTimeOffset>? PresenceUpdated;
+    public event Action<int>? ParentLatencyUpdated;
+    public event Action<string, int>? DeviceLatencyUpdated;
+    public event Action<bool>? ConnectionStateChanged;
     public event Action<SevenDayReport>? ActivityReportReceived;
     public event Action<string, IReadOnlyList<PowerEventRecord>>? PowerHistoryReceived;
     public event Action<string, byte[]>? ScreenPreviewReceived;
@@ -156,6 +159,19 @@ public sealed class ParentRelayClient : IDisposable
         return list ?? [];
     }
 
+    public async Task<bool> DeleteDeviceAsync(string deviceId)
+    {
+        try
+        {
+            var resp = await _http.DeleteAsync($"{_httpBaseUrl}/api/devices/{Uri.EscapeDataString(deviceId)}");
+            return resp.IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public async Task<IReadOnlyList<AuditLogEntry>> GetAuditLogsAsync()
     {
         var list = await _http.GetFromJsonAsync<List<AuditLogEntry>>($"{_httpBaseUrl}/api/audit", WireEnvelope.JsonOptions);
@@ -178,11 +194,11 @@ public sealed class ParentRelayClient : IDisposable
 
             var ws = new ClientWebSocket();
             ws.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
-            if (!string.IsNullOrWhiteSpace(_pinnedThumbprint))
-                ws.Options.RemoteCertificateValidationCallback = (_, cert, _, errors) => ValidateServerCert(cert, errors);
+            ws.Options.RemoteCertificateValidationCallback = (_, cert, _, errors) => ValidateServerCert(cert, errors);
 
             await ws.ConnectAsync(new Uri($"{_wsUrl}?access_token={Uri.EscapeDataString(AccessToken)}"), _cts.Token);
             _ws = ws;
+            ConnectionStateChanged?.Invoke(true);
 
             var token = _cts.Token;
             _ = Task.Run(() => ReceiveLoopAsync(ws, token));
@@ -230,9 +246,9 @@ public sealed class ParentRelayClient : IDisposable
         {
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(20), ct);
                 if (ws.State == WebSocketState.Open)
                     await SendTextAsync(WireEnvelope.Serialize(MessageType.Heartbeat, new { TimestampUtc = DateTimeOffset.UtcNow }));
+                await Task.Delay(TimeSpan.FromSeconds(5), ct);
             }
             catch
             {
@@ -410,7 +426,10 @@ public sealed class ParentRelayClient : IDisposable
         {
             ArrayPool<byte>.Shared.Return(buffer);
             if (ReferenceEquals(_ws, ws))
+            {
                 _ws = null;
+                ConnectionStateChanged?.Invoke(false);
+            }
         }
     }
 
@@ -436,6 +455,21 @@ public sealed class ParentRelayClient : IDisposable
 
         switch (env.Type)
         {
+            case MessageType.HeartbeatAck:
+                var ack = env.DeserializePayload<HeartbeatAckPayload>();
+                if (ack is not null)
+                {
+                    int rtt = (int)Math.Clamp((DateTimeOffset.UtcNow - ack.TimestampUtc).TotalMilliseconds, 1, 9999);
+                    ParentLatencyUpdated?.Invoke(rtt);
+                }
+                break;
+
+            case MessageType.DeviceConnectionQuality:
+                var q = env.DeserializePayload<ConnectionQualityPayload>();
+                if (q is not null && !string.IsNullOrWhiteSpace(q.DeviceId))
+                    DeviceLatencyUpdated?.Invoke(q.DeviceId, Math.Max(1, q.LatencyMs));
+                break;
+
             case MessageType.DevicePresenceUpdate:
                 var p = env.DeserializePayload<PresencePayload>();
                 if (p is not null)
@@ -518,10 +552,34 @@ public sealed class ParentRelayClient : IDisposable
     private bool ValidateServerCert(X509Certificate? cert, SslPolicyErrors errors)
     {
         if (errors == SslPolicyErrors.None) return true;
-        if (string.IsNullOrWhiteSpace(_pinnedThumbprint) || cert is null) return false;
-        var cert2 = cert as X509Certificate2 ?? new X509Certificate2(cert);
-        string actual = cert2.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256);
-        return string.Equals(actual, _pinnedThumbprint.Replace(":", ""), StringComparison.OrdinalIgnoreCase);
+        if (cert is null) return false;
+        if (!string.IsNullOrWhiteSpace(_pinnedThumbprint))
+        {
+            var cert2 = cert as X509Certificate2 ?? new X509Certificate2(cert);
+            string actual = cert2.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256);
+            return string.Equals(actual, _pinnedThumbprint.Replace(":", ""), StringComparison.OrdinalIgnoreCase);
+        }
+        return IsLocalOrPrivateRelayHost(_httpBaseUrl);
+    }
+
+    private static bool IsLocalOrPrivateRelayHost(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
+        if (uri.IsLoopback) return true;
+        string host = uri.Host;
+        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) return true;
+        if (IPAddress.TryParse(host, out var ip))
+        {
+            if (IPAddress.IsLoopback(ip)) return true;
+            byte[] b = ip.GetAddressBytes();
+            if (b.Length == 4)
+            {
+                if (b[0] == 10) return true;
+                if (b[0] == 192 && b[1] == 168) return true;
+                if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;
+            }
+        }
+        return false;
     }
 
     public void Dispose()
@@ -533,5 +591,7 @@ public sealed class ParentRelayClient : IDisposable
     }
 
     private sealed record PresencePayload(string DeviceId, bool IsOnline, DeviceSessionState SessionState, DateTimeOffset TimestampUtc);
+    private sealed record HeartbeatAckPayload(DateTimeOffset TimestampUtc);
+    private sealed record ConnectionQualityPayload(string DeviceId, int LatencyMs);
     private sealed record ErrorPayload(string Message);
 }

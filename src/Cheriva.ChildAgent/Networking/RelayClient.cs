@@ -1,3 +1,4 @@
+using System.Net;
 using System.Buffers;
 using System.Diagnostics;
 using System.Net.Http.Json;
@@ -57,6 +58,7 @@ public sealed class RelayClient : IDisposable
 
     private byte[]? _lastStreamedJpeg;
     private long _lastStreamedTicks;
+    private int? _lastLatencyMs;
 
     public bool IsConnected => _ws?.State == WebSocketState.Open;
     public bool IsPaired => _credentials is not null;
@@ -187,10 +189,7 @@ public sealed class RelayClient : IDisposable
         using var ws = new ClientWebSocket();
         ws.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
         ws.Options.SetRequestHeader("Authorization", $"Bearer {_credentials.AccessToken}");
-        if (!string.IsNullOrWhiteSpace(_pinnedThumbprint))
-        {
-            ws.Options.RemoteCertificateValidationCallback = (_, cert, _, errors) => ValidateServerCert(cert, errors);
-        }
+        ws.Options.RemoteCertificateValidationCallback = (_, cert, _, errors) => ValidateServerCert(cert, errors);
 
         await ws.ConnectAsync(new Uri($"{_wsUrl}?access_token={Uri.EscapeDataString(_credentials.AccessToken)}"), _cts.Token);
         _ws = ws;
@@ -208,10 +207,12 @@ public sealed class RelayClient : IDisposable
 
     private async Task HeartbeatLoopAsync(CancellationToken ct)
     {
+        bool first = true;
         while (!ct.IsCancellationRequested && IsConnected)
         {
-            await SendTextAsync(WireEnvelope.Serialize(MessageType.Heartbeat, new { TimestampUtc = DateTimeOffset.UtcNow }), ct);
-            await Task.Delay(TimeSpan.FromSeconds(20), ct);
+            await SendTextAsync(WireEnvelope.Serialize(MessageType.Heartbeat, new { TimestampUtc = DateTimeOffset.UtcNow, LatencyMs = _lastLatencyMs }), ct);
+            await Task.Delay(first ? TimeSpan.FromSeconds(1) : TimeSpan.FromSeconds(5), ct);
+            first = false;
         }
     }
 
@@ -451,6 +452,15 @@ public sealed class RelayClient : IDisposable
 
         switch (env.Type)
         {
+            case MessageType.HeartbeatAck:
+                var ack = env.DeserializePayload<HeartbeatAckPayload>();
+                if (ack is not null)
+                {
+                    int rtt = (int)Math.Clamp((DateTimeOffset.UtcNow - ack.TimestampUtc).TotalMilliseconds, 1, 9999);
+                    _lastLatencyMs = rtt;
+                }
+                break;
+
             case MessageType.SyncActivityRequest:
                 var report = await _db.BuildSevenDayReportAsync(_credentials.DeviceId);
                 await SendTextAsync(WireEnvelope.Serialize(MessageType.SyncActivityResponse, report, correlationId: env.CorrelationId), ct);
@@ -786,10 +796,34 @@ public sealed class RelayClient : IDisposable
     private bool ValidateServerCert(X509Certificate? cert, SslPolicyErrors errors)
     {
         if (errors == SslPolicyErrors.None) return true;
-        if (string.IsNullOrWhiteSpace(_pinnedThumbprint) || cert is null) return false;
-        var cert2 = cert as X509Certificate2 ?? new X509Certificate2(cert);
-        string actual = cert2.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256);
-        return string.Equals(actual, _pinnedThumbprint.Replace(":", ""), StringComparison.OrdinalIgnoreCase);
+        if (cert is null) return false;
+        if (!string.IsNullOrWhiteSpace(_pinnedThumbprint))
+        {
+            var cert2 = cert as X509Certificate2 ?? new X509Certificate2(cert);
+            string actual = cert2.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256);
+            return string.Equals(actual, _pinnedThumbprint.Replace(":", ""), StringComparison.OrdinalIgnoreCase);
+        }
+        return IsLocalOrPrivateRelayHost(_httpBaseUrl);
+    }
+
+    private static bool IsLocalOrPrivateRelayHost(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
+        if (uri.IsLoopback) return true;
+        string host = uri.Host;
+        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) return true;
+        if (IPAddress.TryParse(host, out var ip))
+        {
+            if (IPAddress.IsLoopback(ip)) return true;
+            byte[] b = ip.GetAddressBytes();
+            if (b.Length == 4)
+            {
+                if (b[0] == 10) return true;
+                if (b[0] == 192 && b[1] == 168) return true;
+                if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;
+            }
+        }
+        return false;
     }
 
     public void Dispose()
@@ -805,4 +839,6 @@ public sealed class RelayClient : IDisposable
         _ws?.Dispose();
         _cts.Dispose();
     }
+
+    private sealed record HeartbeatAckPayload(DateTimeOffset TimestampUtc);
 }

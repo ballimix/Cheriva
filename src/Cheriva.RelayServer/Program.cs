@@ -144,6 +144,18 @@ app.MapGet("/api/devices", [Authorize(Policy = PolicyNames.ParentOnly)] async (C
     return Results.Ok(await repo.GetDevicesForParentAsync(parentId));
 });
 
+app.MapDelete("/api/devices/{deviceId}", [Authorize(Policy = PolicyNames.ParentOnly)] async (string deviceId, ClaimsPrincipal user, RelayRepository repo, ConnectionRegistry registry, HttpContext ctx) =>
+{
+    string parentId = user.FindFirstValue("parent_id")!;
+    bool deleted = await repo.DeleteDeviceForParentAsync(parentId, deviceId);
+    if (!deleted)
+        return Results.NotFound();
+
+    await registry.DisconnectAgentAsync(deviceId);
+    await repo.AddAuditLogAsync(Roles.Parent, parentId, deviceId, "DeviceRemoved", "Success", $"Removed device {deviceId}", ctx.Connection.RemoteIpAddress?.ToString() ?? "");
+    return Results.NoContent();
+});
+
 app.MapGet("/api/audit", [Authorize(Policy = PolicyNames.ParentOnly)] async (ClaimsPrincipal user, RelayRepository repo) =>
 {
     string parentId = user.FindFirstValue("parent_id")!;
@@ -151,11 +163,17 @@ app.MapGet("/api/audit", [Authorize(Policy = PolicyNames.ParentOnly)] async (Cla
 });
 
 // --- WebSocket Endpoints ---
-app.Map("/ws/agent", [Authorize(Policy = PolicyNames.ChildAgentOnly)] async (HttpContext ctx, RelayRouter router) =>
+app.Map("/ws/agent", [Authorize(Policy = PolicyNames.ChildAgentOnly)] async (HttpContext ctx, RelayRouter router, RelayRepository repo) =>
 {
     if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
     string deviceId = ctx.User.FindFirstValue("device_id")!;
     string parentId = ctx.User.FindFirstValue("parent_id")!;
+    string? owner = await repo.GetDeviceOwnerAsync(deviceId);
+    if (owner != parentId)
+    {
+        ctx.Response.StatusCode = 401;
+        return;
+    }
     using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
     await router.HandleAgentConnectionAsync(deviceId, parentId, socket, ctx.Connection.RemoteIpAddress?.ToString() ?? "", ctx.RequestAborted);
 });

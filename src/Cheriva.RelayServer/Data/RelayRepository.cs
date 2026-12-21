@@ -211,6 +211,35 @@ public sealed class RelayRepository
         return list;
     }
 
+    public async Task<bool> DeleteDeviceForParentAsync(string parentAccountId, string deviceId)
+    {
+        await using var conn = new SqliteConnection(_connectionString);
+        await conn.OpenAsync();
+        await using var tx = (SqliteTransaction)await conn.BeginTransactionAsync();
+
+        await using (var delSessions = conn.CreateCommand())
+        {
+            delSessions.Transaction = tx;
+            delSessions.CommandText = "DELETE FROM RemoteSessions WHERE DeviceId = $id AND ParentAccountId = $parentId;";
+            delSessions.Parameters.AddWithValue("$id", deviceId);
+            delSessions.Parameters.AddWithValue("$parentId", parentAccountId);
+            await delSessions.ExecuteNonQueryAsync();
+        }
+
+        int rows;
+        await using (var delDevice = conn.CreateCommand())
+        {
+            delDevice.Transaction = tx;
+            delDevice.CommandText = "DELETE FROM Devices WHERE DeviceId = $id AND ParentAccountId = $parentId;";
+            delDevice.Parameters.AddWithValue("$id", deviceId);
+            delDevice.Parameters.AddWithValue("$parentId", parentAccountId);
+            rows = await delDevice.ExecuteNonQueryAsync();
+        }
+
+        await tx.CommitAsync();
+        return rows > 0;
+    }
+
     public async Task<string?> GetDeviceOwnerAsync(string deviceId)
     {
         await using var conn = new SqliteConnection(_connectionString);

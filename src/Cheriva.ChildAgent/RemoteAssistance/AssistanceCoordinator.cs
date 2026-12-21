@@ -74,7 +74,7 @@ public sealed class AssistanceCoordinator
                 ActiveSessionId = sessionGuid;
                 ActiveMode = RemoteAssistanceMode.ViewOnly;
                 IsInteractiveApproved = false;
-                return new RemoteSessionConsentResponse(request.SessionId, deviceId, true, "View-only session started.", DateTimeOffset.UtcNow);
+                return new RemoteSessionConsentResponse(request.SessionId, deviceId, true, "View Mode session started.", DateTimeOffset.UtcNow);
             }
         }
 

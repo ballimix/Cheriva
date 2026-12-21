@@ -11,6 +11,8 @@ public enum MessageType
     Heartbeat = 1,
     DevicePresenceUpdate = 2,
     SessionLockStateChanged = 3,
+    HeartbeatAck = 4,
+    DeviceConnectionQuality = 5,
     SyncActivityRequest = 10,
     SyncActivityResponse = 11,
     SyncPowerEventsRequest = 12,

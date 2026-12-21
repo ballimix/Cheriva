@@ -5,6 +5,7 @@
         Icon="pack://application:,,,/Assets/cheriva.ico"
         Height="520" Width="760"
         WindowStartupLocation="CenterScreen"
+        Topmost="True"
         Background="#0C0C0C">
     <DockPanel Background="#0C0C0C">
         <Border DockPanel.Dock="Top" Background="#141414" BorderBrush="#262626" BorderThickness="0,0,0,1" Padding="14,10">

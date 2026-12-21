@@ -62,9 +62,53 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <Style x:Key="ViewerSliderStyle" TargetType="Slider">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center" Height="20">
+                            <Border Height="3" Background="#475569" CornerRadius="1.5" VerticalAlignment="Center" />
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="3" Background="#CBD5E1" CornerRadius="1.5" VerticalAlignment="Center" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="3" Background="Transparent" VerticalAlignment="Center" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="13" Height="13">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse Fill="#E2E8F0" Stroke="#0F172A" StrokeThickness="1" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
-    <Grid Background="#0C0C0C">
+    <Grid x:Name="RootGrid" Background="#0C0C0C">
         <Grid.RowDefinitions>
             <RowDefinition x:Name="TitleBarRow" Height="36" />
             <RowDefinition Height="*" />
@@ -82,8 +126,8 @@
                 <Button Style="{StaticResource ViewerChromeBtn}" Click="OnMinimizeClick" ToolTip="Minimize">
                     <Path Data="M 1,5 L 9,5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" VerticalAlignment="Center" HorizontalAlignment="Center" />
                 </Button>
-                <Button Style="{StaticResource ViewerChromeBtn}" Click="OnMaximizeRestoreClick" ToolTip="Full Screen (Alt+Enter)">
-                    <Path Data="M 1,1 L 9,1 L 9,9 L 1,9 Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                <Button x:Name="MaxRestoreBtn" Style="{StaticResource ViewerChromeBtn}" Click="OnMaximizeRestoreClick" ToolTip="Maximize">
+                    <Path x:Name="MaxRestoreIcon" Data="M 1,1 L 9,1 L 9,9 L 1,9 Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" VerticalAlignment="Center" HorizontalAlignment="Center" />
                 </Button>
                 <Button Style="{StaticResource ViewerChromeCloseBtn}" Click="OnEndSessionClick" ToolTip="Close">
                     <Path Data="M 1,1 L 9,9 M 9,1 L 1,9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" VerticalAlignment="Center" HorizontalAlignment="Center" />
@@ -113,14 +157,14 @@
                                   Stretch="Uniform"
                                   Margin="0,0,8,0" />
                             <TextBlock x:Name="LockLabel"
-                                       Text="Locked (View-Only)"
+                                       Text="View Mode"
                                        FontSize="12.5"
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
-                    <!-- Stream Sound On/Off Toggle Button -->
+                    <!-- Stream Sound On/Off Toggle Button + Volume Slider -->
                     <Button x:Name="SoundToggleBtn"
                             DockPanel.Dock="Left"
                             Click="OnSoundToggleClick"
@@ -128,7 +172,7 @@
                             Foreground="#F8FAFC"
                             BorderThickness="0"
                             Padding="10,6"
-                            Margin="0,0,14,0"
+                            Margin="0,0,8,0"
                             Cursor="Hand"
                             ToolTip="Toggle stream audio">
                         <Image x:Name="SoundIconImage"
@@ -137,6 +181,17 @@
                                Stretch="Uniform"
                                RenderOptions.BitmapScalingMode="HighQuality" />
                     </Button>
+
+                    <Slider x:Name="StreamVolumeSlider"
+                            DockPanel.Dock="Left"
+                            Style="{StaticResource ViewerSliderStyle}"
+                            Width="96"
+                            Minimum="0"
+                            Maximum="100"
+                            Value="75"
+                            Margin="0,0,14,0"
+                            ToolTip="Stream volume (75%)"
+                            ValueChanged="OnStreamVolumeChanged" />
 
                     <!-- Child Camera On/Off Toggle Button -->
                     <Button x:Name="CameraToggleBtn"
@@ -184,6 +239,7 @@
                        MouseUp="OnScreenMouseUp"
                        MouseWheel="OnScreenMouseWheel" />
                 <Border x:Name="CameraPipBorder"
+                        Panel.ZIndex="10"
                         Visibility="Collapsed"
                         Width="260"
                         Height="170"

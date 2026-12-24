@@ -1,6 +1,7 @@
 # Cheriva
 
 A Windows 10/11 parental monitoring and consent-based remote technical assistance system built with **C# / .NET 8**, **WPF**, **WinForms**, **ASP.NET Core 8 WebSockets (TLS)**, and **SQLite**.
+
 ## Screenshots
 
 [docs/screenshots/screenshot_1.PNG]

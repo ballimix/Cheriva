@@ -4,11 +4,11 @@ A Windows 10/11 parental monitoring and consent-based remote technical assistanc
 
 ## Screenshots
 
-[docs/screenshots/screenshot_1.PNG]
+<img src="docs/screenshots/screenshot_1.PNG" alt="Child Agent Setup" width="700" />
 
 | Pair Child Device | Parent Dashboard & Settings |
 | :---: | :---: |
-| [docs/screenshots/screenshot_0.PNG] | [docs/screenshots/screenshot_2.PNG] |
+| <img src="docs/screenshots/screenshot_0.PNG" alt="Add Child Device" /> | <img src="docs/screenshots/screenshot_2.PNG" alt="Parent Dashboard & Settings" /> |
 
 ## Download & Run (No SDK / No Commands)
 

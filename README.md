@@ -10,6 +10,7 @@ As children’s activity in the digital world increases day by day, parents’ r
   <a href="https://github.com/ballimix/Cheriva/releases/latest/download/Cheriva-Parent-v0.1.4-win-x64.zip">
     <img src="https://img.shields.io/badge/Download_for_Parent-Windows_x64-7C3AED?style=for-the-badge&logo=windows&logoColor=white" alt="Download Cheriva Parent App" />
   </a>
+</p>
   <a href="https://github.com/ballimix/Cheriva/releases/latest/download/Cheriva-Child-v0.1.4-win-x64.zip">
     <img src="https://img.shields.io/badge/Download_for_Child-Windows_x64-7C3AED?style=for-the-badge&logo=windows&logoColor=white" alt="Download Cheriva Child Agent" />
   </a>

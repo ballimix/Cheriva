@@ -230,7 +230,7 @@ public sealed class FirstTimeSetupDialog : Form
 
         var versionLabel = new Label
         {
-            Text = "version 0.1.3",
+            Text = "version 0.1.4",
             ForeColor = Color.FromArgb(148, 163, 184),
             Font = new Font("Segoe UI", 9f, FontStyle.Bold),
             Location = new Point(formX, Height - 32),

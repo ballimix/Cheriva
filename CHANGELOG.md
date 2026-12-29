@@ -1,12 +1,20 @@
+## [0.1.4] - 2026-12-28
+### Added
+- **Voice echo suppression**: Automatically suppresses acoustic echo on Parent App so parents no longer hear their own voice back.
+- **Movable & resizable PiP camera**: The PiP child camera overlay inside the live stream window can now be dragged anywhere inside the viewer and resized.
+- **Stream Pause / Resume button**: Added a Pause/Resume button in the right corner of the stream window toolbar to freeze the live video frame and pause stream audio without ending the session.
+- **Configurable mic amplification ceiling (100%–1000%)**: Added a **Max Mic Amplification** dropdown in Settings (`100%` to `1000%`) that adjusts the upper range of both the `Talk to child` and `Listen to mic` sliders with smooth soft-limiting.
+- **Copying pair code**: Clicking the generated pairing code in the Add Child modal copies it directly to the Windows clipboard with inline confirmation.
+- **Automatic ChildAgent credential reset on updates & 401**: `credentials.dpapi` now tracks the agent version and automatically clears stale credentials on version upgrades or HTTP `401 Unauthorized` responses, plus a **Reset Pairing / Change Server...** option in the Child Agent tray menu.
+
 # Changelog
 
 ## 0.1.3
-- **Maximize vs Fullscreen:** Separated maximizing of window (which keeps navigation buttons and Windows taskbar visible) with Alt+Enter in RemoteViewerWindow which hides chrome and taskbar.
-- **Camera Always Above Stream:** Set CameraViewerWindow to top most, and kept it layered over RemoteViewerWindow even while streaming in full screen.
-- **Child Online Notification**: Added "Send notification when the child is online" in Settings, and added Cheriva style pop up notification (OnlineNotificationWindow) when child comes online.
-- **Live Connection Strength**: Added real time RTT heartbeat card on parent app with 4 bar signal strength for currently online children and parent.
-- **Parent-Side Voice & Mic Amplification**: Added sliders for gain between 100% and 400% below the 'Talk to child' and 'Listen to mic' controls with soft-limited PCM16 amplification. No changes on the child's side.
-- **Stream Volume Slider**: Added sliding scale for volume in RemoteViewerWindow with icons mute.png for mute, sound1.png for volume under 50%, and sound2.png for volume 50% or higher.
-- **Child Removal**: Added pop up window to confirm unpairing/deletion of the device on right click on the child in selector drop down (DELETE /api/devices/{deviceId}).
-- **Child Setup URL Hint**: Changed default Relay URL to https://localhost:8443 with a more explanatory example hint (e.g. https://localhost:8443 or [https://...trycloudflare.com](https://...trycloudflare.com)).
-- **Local vs. Tunnel Launcher**: Added the options [1] Local Only (runs without a tunnel) and [2] Use Tunnel (runs with a Cloudflare Tunnel) to Start-ParentHost.ps1 (Start-Cheriva-Parent.cmd).
+- **Camera Always Above Stream**: Made `CameraViewerWindow` topmost and ensured it stays layered above `RemoteViewerWindow` even during fullscreen streaming.
+- **Child Online Notification**: Added `"Send notification when the child is online"` toggle in Settings and a popup notification (`OnlineNotificationWindow`) when a child comes online.
+- **Live Connection Strength**: Added a realtime RTT heartbeat indicator card in the Parent App showing signal strength for all online children and the parent.
+- **Voice & Mic Amplification**: Added 100%–400% gain sliders below **Talk to child** and **Listen to mic**.
+- **Stream Volume Slider**: Added an inline stream volume slider next to the mute button in `RemoteViewerWindow`.
+- **Child Removal**: Right clicking a child in the selector dropdown opens a confirmation popup and unpairs/deletes the device via `DELETE /api/devices/{deviceId}`.
+- **Child Setup URL Hint**: Kept `https://localhost:8443` as the default Relay URL with a clearer example hint (`e.g. https://localhost:8443 or https://...trycloudflare.com`).
+- **Local vs. Tunnel Launcher**: Updated `Start-ParentHost.ps1` (`Start-Cheriva-Parent.cmd`) to let parents choose between `[1] Local Only` (no tunnel) and `[2] Use Tunnel` (Cloudflare Tunnel).

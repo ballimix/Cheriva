@@ -4,7 +4,7 @@ namespace Cheriva.ParentApp.Services;
 
 /// <summary>
 /// Plays incoming 24 kHz, 16-bit mono PCM audio chunks streamed from the child desktop or microphone.
-/// Uses a tight low-latency jitter buffer with overflow discard and supports gain scaling (0.0x mute up to 4.0x boost).
+/// Uses a tight low-latency jitter buffer with overflow discard and supports gain scaling (0.0x mute up to 10.0x / 1000% boost).
 /// </summary>
 public sealed class RemoteAudioPlayer : IDisposable
 {
@@ -18,7 +18,7 @@ public sealed class RemoteAudioPlayer : IDisposable
     public float Gain
     {
         get => Volatile.Read(ref _gain);
-        set => Volatile.Write(ref _gain, Math.Clamp(value, 0.0f, 4.0f));
+        set => Volatile.Write(ref _gain, Math.Clamp(value, 0.0f, 10.0f));
     }
 
     public void Start()

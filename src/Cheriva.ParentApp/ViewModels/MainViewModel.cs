@@ -16,6 +16,7 @@ namespace Cheriva.ParentApp.ViewModels;
 
 public sealed record ChatMessageItem(string Sender, string Text, DateTimeOffset TimestampUtc);
 public sealed record GmtOption(string Label, int OffsetMinutes);
+public sealed record MaxGainOption(string Label, double MaxMultiplier);
 public sealed record AppSummaryRow(string UsageDate, string ProcessName, double TotalMinutes, int LaunchCount);
 public sealed record PowerEventRow(string Timestamp, PowerEventType EventType, long? SessionDurationSeconds, string Details);
 public sealed record AuditLogRow(string Timestamp, string ActorRole, string Action, string Outcome, string Details);
@@ -196,6 +197,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _chatDraft = string.Empty;
     private string _statusMessage = string.Empty;
     private string _pairingCodeDisplay = string.Empty;
+    private string _pairingCodeRaw = string.Empty;
+    private string _pairingCodeExpiryText = string.Empty;
+    private string _pairingCodeCopiedText = string.Empty;
+    private MaxGainOption _selectedMaxGainOption;
     private DeviceItemViewModel? _selectedDevice;
     private DeviceItemViewModel? _devicePendingRemoval;
     private BitmapImage? _previewImage;
@@ -221,6 +226,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ObservableCollection<PowerEventRow> PowerHistory { get; } = [];
     public ObservableCollection<AuditLogRow> AuditLogs { get; } = [];
     public IReadOnlyList<GmtOption> GmtOptions { get; }
+    public IReadOnlyList<MaxGainOption> MaxGainOptions { get; }
 
     public event Action<string, string>? ChildCameOnlineNotificationRequested;
     public event Action<float>? ParentVoiceGainChanged;
@@ -239,12 +245,32 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    public MaxGainOption SelectedMaxGainOption
+    {
+        get => _selectedMaxGainOption;
+        set
+        {
+            if (value is null || _selectedMaxGainOption == value) return;
+            _selectedMaxGainOption = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(MaxAudioGain));
+            if (_parentVoiceGain > MaxAudioGain)
+                ParentVoiceGain = MaxAudioGain;
+            if (_childMicGain > MaxAudioGain)
+                ChildMicGain = MaxAudioGain;
+            OnPropertyChanged(nameof(ParentVoiceGainTooltip));
+            OnPropertyChanged(nameof(ChildMicGainTooltip));
+        }
+    }
+
+    public double MaxAudioGain => _selectedMaxGainOption.MaxMultiplier;
+
     public double ParentVoiceGain
     {
         get => _parentVoiceGain;
         set
         {
-            double clamped = Math.Clamp(value, 1.0, 4.0);
+            double clamped = Math.Clamp(value, 1.0, MaxAudioGain);
             if (Math.Abs(_parentVoiceGain - clamped) < 0.001) return;
             _parentVoiceGain = clamped;
             OnPropertyChanged();
@@ -255,14 +281,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public string ParentVoiceGainTooltip => $"Your voice boost: {Math.Round(_parentVoiceGain * 100):0}% (100% normal – 400% amplified)";
+    public string ParentVoiceGainTooltip => $"Your voice boost: {Math.Round(_parentVoiceGain * 100):0}% (100% normal – {Math.Round(MaxAudioGain * 100):0}% amplified)";
 
     public double ChildMicGain
     {
         get => _childMicGain;
         set
         {
-            double clamped = Math.Clamp(value, 1.0, 4.0);
+            double clamped = Math.Clamp(value, 1.0, MaxAudioGain);
             if (Math.Abs(_childMicGain - clamped) < 0.001) return;
             _childMicGain = clamped;
             OnPropertyChanged();
@@ -273,7 +299,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public string ChildMicGainTooltip => $"Child mic boost: {Math.Round(_childMicGain * 100):0}% (100% normal – 400% amplified)";
+    public string ChildMicGainTooltip => $"Child mic boost: {Math.Round(_childMicGain * 100):0}% (100% normal – {Math.Round(MaxAudioGain * 100):0}% amplified)";
 
     public GmtOption SelectedGmtOption
     {
@@ -329,6 +355,26 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         get => _pairingCodeDisplay;
         set { _pairingCodeDisplay = value; OnPropertyChanged(); }
+    }
+
+    public string PairingCodeRaw
+    {
+        get => _pairingCodeRaw;
+        set { _pairingCodeRaw = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasPairingCode)); }
+    }
+
+    public bool HasPairingCode => !string.IsNullOrWhiteSpace(_pairingCodeRaw);
+
+    public string PairingCodeExpiryText
+    {
+        get => _pairingCodeExpiryText;
+        set { _pairingCodeExpiryText = value; OnPropertyChanged(); }
+    }
+
+    public string PairingCodeCopiedText
+    {
+        get => _pairingCodeCopiedText;
+        set { _pairingCodeCopiedText = value; OnPropertyChanged(); }
     }
 
     public BitmapImage? PreviewImage
@@ -418,6 +464,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         int localMins = (int)TimeZoneInfo.Local.BaseUtcOffset.TotalMinutes;
         _selectedGmtOption = GmtOptions.FirstOrDefault(g => g.OffsetMinutes == localMins)
             ?? GmtOptions.First(g => g.OffsetMinutes == 0);
+
+        var gainList = new List<MaxGainOption>();
+        for (int pct = 100; pct <= 1000; pct += 100)
+            gainList.Add(new MaxGainOption($"{pct}%", pct / 100.0));
+        MaxGainOptions = gainList;
+        _selectedMaxGainOption = MaxGainOptions.First(o => Math.Abs(o.MaxMultiplier - 4.0) < 0.001);
 
         RefreshDevicesCommand = new AsyncRelayCommand(LoadDevicesAndAuditAsync, () => IsAuthenticated);
         GeneratePairingCodeCommand = new AsyncRelayCommand(GeneratePairingCodeAsync, () => IsAuthenticated);
@@ -541,7 +593,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
-            StatusMessage = "Please enter both email and password.";
+            StatusMessage = "Please enter both username and password.";
             return false;
         }
 
@@ -573,6 +625,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (bool.TryParse(savedNotify, out bool notifyEnabled))
             NotifyChildOnline = notifyEnabled;
 
+        string? savedMaxGain = await _cache.GetSettingAsync("MaxAudioGain");
+        if (double.TryParse(savedMaxGain, NumberStyles.Float, CultureInfo.InvariantCulture, out double maxG))
+        {
+            var matchGain = MaxGainOptions.FirstOrDefault(o => Math.Abs(o.MaxMultiplier - maxG) < 0.01);
+            if (matchGain is not null)
+                SelectedMaxGainOption = matchGain;
+        }
+
         string? savedVoiceGain = await _cache.GetSettingAsync("ParentVoiceGain");
         if (double.TryParse(savedVoiceGain, NumberStyles.Float, CultureInfo.InvariantCulture, out double vGain))
             ParentVoiceGain = vGain;
@@ -601,6 +661,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         await _cache.SetSettingAsync("ParentNickname", nick);
         await _cache.SetSettingAsync("GmtOffsetMinutes", SelectedGmtOption.OffsetMinutes.ToString());
         await _cache.SetSettingAsync("NotifyChildOnline", NotifyChildOnline.ToString());
+        await _cache.SetSettingAsync("MaxAudioGain", MaxAudioGain.ToString("F2", CultureInfo.InvariantCulture));
 
         if (SelectedDevice is not null)
         {
@@ -808,10 +869,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private async Task GeneratePairingCodeAsync()
     {
+        PairingCodeCopiedText = string.Empty;
         var res = await _relay.GeneratePairingCodeAsync();
-        PairingCodeDisplay = res is not null
-            ? $"Pairing Code: {res.PairingCode}  (expires {res.ExpiresUtc.ToLocalTime():t})"
-            : "Failed to generate pairing code.";
+        if (res is not null)
+        {
+            PairingCodeRaw = res.PairingCode;
+            PairingCodeExpiryText = $"Expires {res.ExpiresUtc.ToLocalTime():t} — click the code to copy";
+            PairingCodeDisplay = string.Empty;
+        }
+        else
+        {
+            PairingCodeRaw = string.Empty;
+            PairingCodeExpiryText = string.Empty;
+            PairingCodeDisplay = "Failed to generate pairing code.";
+        }
     }
 
     private async Task RefreshSelectedDeviceDataAsync()

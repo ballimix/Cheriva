@@ -65,6 +65,7 @@ public sealed class RelayClient : IDisposable
     public string CurrentHttpBaseUrl => _httpBaseUrl;
     public event Action<bool>? ConnectionStateChanged;
     public event Action<ChatMessagePayload>? ChatMessageReceived;
+    public event Action? CredentialsInvalidated;
 
     public RelayClient(
         string wsUrl,
@@ -136,7 +137,8 @@ public sealed class RelayClient : IDisposable
                 pairing.RefreshToken,
                 pubPem,
                 privPem,
-                _httpBaseUrl);
+                _httpBaseUrl,
+                DpapiSecretStore.CurrentCredentialVersion);
             _secretStore.Save(_credentials);
             return true;
         }
@@ -144,6 +146,20 @@ public sealed class RelayClient : IDisposable
         {
             return false;
         }
+    }
+
+    public void ClearCredentialsAndDisconnect()
+    {
+        _credentials = null;
+        _secretStore.Clear();
+        StopScreenStream();
+        StopChildMic();
+        StopChildCamera();
+        _parentVoicePlayer.Stop();
+        _activeVoiceSessionId = null;
+        try { _ws?.Abort(); } catch { }
+        _ws = null;
+        ConnectionStateChanged?.Invoke(false);
     }
 
     public void StartBackgroundLoop()
@@ -170,6 +186,13 @@ public sealed class RelayClient : IDisposable
             catch (OperationCanceledException) when (_cts.IsCancellationRequested)
             {
                 break;
+            }
+            catch (WebSocketException wex) when (wex.Message.Contains("401", StringComparison.Ordinal))
+            {
+                // Saved token/device was removed or invalidated on the relay server; auto-clear stale credentials.dpapi
+                ClearCredentialsAndDisconnect();
+                CredentialsInvalidated?.Invoke();
+                attempt = 0;
             }
             catch
             {
@@ -367,6 +390,8 @@ public sealed class RelayClient : IDisposable
         var sid = _activeChildMicSessionId;
         var ch = _childMicChannel;
         if (!sid.HasValue || ch is null || !IsConnected) return;
+        // Acoustic echo suppression: suppress child mic transmission while parent voice is playing on child speakers
+        if (_parentVoicePlayer.IsActivelyPlayingVoice) return;
         byte[] packet = BinaryFrameCodec.Encode(BinaryFrameKind.ChildMicFrame, sid.Value, Interlocked.Increment(ref _childMicSeq), pcmBytes);
         ch.Writer.TryWrite(packet);
     }
@@ -722,6 +747,9 @@ public sealed class RelayClient : IDisposable
         Action<byte[]> onChunk = chunk =>
         {
             if (token.IsCancellationRequested || !IsConnected || !_coordinator.CanStreamScreen(sessionId))
+                return;
+            // Avoid looping the parent's own voice back through WASAPI speaker loopback
+            if (_parentVoicePlayer.IsActivelyPlayingVoice)
                 return;
             byte[] packet = BinaryFrameCodec.Encode(BinaryFrameKind.AudioFrame, sessionId, Interlocked.Increment(ref seq), chunk);
             outboundAudio.Writer.TryWrite(packet);

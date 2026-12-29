@@ -14,18 +14,22 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly AssistanceCoordinator _coordinator;
     private readonly Func<Task> _onExitAsync;
     private readonly Action _onStopAssistance;
+    private readonly Action _onResetPairing;
     private readonly Func<string, string, Task<bool>> _onPairAsync;
     private readonly Func<string> _getServerUrl;
+    private bool _pairingDialogOpen;
 
     public TrayApplicationContext(
         AssistanceCoordinator coordinator,
         Action onStopAssistance,
+        Action onResetPairing,
         Func<string, string, Task<bool>> onPairAsync,
         Func<string> getServerUrl,
         Func<Task> onExitAsync)
     {
         _coordinator = coordinator;
         _onStopAssistance = onStopAssistance;
+        _onResetPairing = onResetPairing;
         _onPairAsync = onPairAsync;
         _getServerUrl = getServerUrl;
         _onExitAsync = onExitAsync;
@@ -36,9 +40,22 @@ public sealed class TrayApplicationContext : ApplicationContext
             Visible = false
         };
         var pairItem = new ToolStripMenuItem("Pair Device with Parent Code...", null, (_, _) => ShowPairingDialog());
+        var resetPairItem = new ToolStripMenuItem("Reset Pairing / Change Server...", null, (_, _) =>
+        {
+            var confirm = MessageBox.Show(
+                "Clear saved pairing credentials and pair with a new code or Relay URL?",
+                "Reset Pairing",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (confirm == DialogResult.Yes)
+            {
+                _onResetPairing();
+                ShowPairingDialog();
+            }
+        });
         var aboutItem = new ToolStripMenuItem("About Cheriva Child Agent", null, (_, _) =>
             MessageBox.Show(
-                "Cheriva Child Agent\n" +
+                "Cheriva Child Agent v0.1.4\n" +
                 "Developed by ballimix\n\n" +
                 "Standard Windows background monitoring & remote support.\n" +
                 "To uninstall, use Windows Settings > Apps > Installed Apps.",
@@ -53,7 +70,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         });
 
         var menu = new ContextMenuStrip();
-        menu.Items.AddRange([_statusItem, _stopAssistanceItem, new ToolStripSeparator(), pairItem, aboutItem, exitItem]);
+        menu.Items.AddRange([_statusItem, _stopAssistanceItem, new ToolStripSeparator(), pairItem, resetPairItem, aboutItem, exitItem]);
 
         _trayIcon = new NotifyIcon
         {
@@ -74,8 +91,17 @@ public sealed class TrayApplicationContext : ApplicationContext
 
     public void ShowPairingDialog()
     {
-        using var dlg = new FirstTimeSetupDialog(_getServerUrl(), _onPairAsync);
-        dlg.ShowDialog();
+        if (_pairingDialogOpen) return;
+        _pairingDialogOpen = true;
+        try
+        {
+            using var dlg = new FirstTimeSetupDialog(_getServerUrl(), _onPairAsync);
+            dlg.ShowDialog();
+        }
+        finally
+        {
+            _pairingDialogOpen = false;
+        }
     }
 
     public void UpdateStatus(bool connected, DeviceSessionState lockState)

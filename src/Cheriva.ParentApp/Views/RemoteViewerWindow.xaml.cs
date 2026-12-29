@@ -1,6 +1,8 @@
 using System.IO;
 using System.Threading.Channels;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -12,6 +14,10 @@ namespace Cheriva.ParentApp.Views;
 
 public partial class RemoteViewerWindow : Window
 {
+    private const double PipMinWidth = 140;
+    private const double PipMinHeight = 95;
+    private const double PipDefaultMargin = 18;
+
     private readonly ParentRelayClient _relay;
     private readonly string _deviceId;
     private readonly string _deviceName;
@@ -41,9 +47,17 @@ public partial class RemoteViewerWindow : Window
     private bool _interactiveActive;
     private bool _unlockPending;
     private bool _audioEnabled;
+    private bool _isStreamPaused;
     private bool _isFullScreen;
     private WindowState _restoreState = WindowState.Normal;
     private DateTime _lastMoveSentUtc = DateTime.MinValue;
+
+    // PiP Camera drag & positioning state
+    private bool _pipPositioned;
+    private bool _isDraggingPip;
+    private Point _pipDragStartMouse;
+    private double _pipDragStartLeft;
+    private double _pipDragStartTop;
 
     private BitmapImage? _pendingFrame;
     private int _uiRenderScheduled;
@@ -90,6 +104,7 @@ public partial class RemoteViewerWindow : Window
         _audioPlayer.Gain = (float)(StreamVolumeSlider.Value / 100.0);
         UpdateLockUi(isUnlocked: false, pending: false);
         UpdateSoundUi();
+        UpdatePauseUi();
 
         StateChanged += (_, _) =>
         {
@@ -148,27 +163,84 @@ public partial class RemoteViewerWindow : Window
 
     private void UpdateLockUi(bool isUnlocked, bool pending = false)
     {
+        bool paused;
+        lock (_sessionLock) paused = _isStreamPaused;
+        string pausedSuffix = paused ? " — Paused" : string.Empty;
+
         if (pending)
         {
             LockIconPath.Data = LockedGeometry;
             LockIconPath.Fill = new SolidColorBrush(Color.FromRgb(245, 158, 11));
             LockLabel.Text = "Unlocking...";
-            SessionBanner.Text = $"{_deviceName} — Unlocking full control...";
+            SessionBanner.Text = $"{_deviceName} — Unlocking full control...{pausedSuffix}";
         }
         else if (isUnlocked)
         {
             LockIconPath.Data = UnlockedGeometry;
             LockIconPath.Fill = new SolidColorBrush(Color.FromRgb(34, 197, 94));
             LockLabel.Text = "Unlocked (Full Access)";
-            SessionBanner.Text = $"{_deviceName} — Interactive Control Active (F3 to lock, Alt+Enter full screen)";
+            SessionBanner.Text = $"{_deviceName} — Interactive Control Active{pausedSuffix}";
         }
         else
         {
             LockIconPath.Data = LockedGeometry;
             LockIconPath.Fill = new SolidColorBrush(Color.FromRgb(245, 158, 11));
-            LockLabel.Text = "Locked (Click to Unlock)";
-            SessionBanner.Text = $"{_deviceName} — View Mode (F3 to unlock, Alt+Enter full screen)";
+            LockLabel.Text = "View Mode";
+            SessionBanner.Text = $"{_deviceName} — View Mode{pausedSuffix}";
         }
+    }
+
+    private void UpdatePauseUi()
+    {
+        bool paused;
+        bool unlocked;
+        bool pending;
+        lock (_sessionLock)
+        {
+            paused = _isStreamPaused;
+            unlocked = _interactiveActive;
+            pending = _unlockPending;
+        }
+
+        if (paused)
+        {
+            PauseStreamBtn.Content = "Resume";
+            PauseStreamBtn.Background = new SolidColorBrush(Color.FromRgb(217, 119, 6)); // Amber
+            PauseStreamBtn.ToolTip = "Resume live stream video and audio";
+        }
+        else
+        {
+            PauseStreamBtn.Content = "Pause";
+            PauseStreamBtn.Background = new SolidColorBrush(Color.FromRgb(38, 38, 38));
+            PauseStreamBtn.ToolTip = "Freeze/pause stream video and audio";
+        }
+
+        UpdateLockUi(unlocked, pending);
+    }
+
+    private void OnPauseToggleClick(object sender, RoutedEventArgs e)
+    {
+        bool nowPaused;
+        bool audioEnabled;
+        lock (_sessionLock)
+        {
+            _isStreamPaused = !_isStreamPaused;
+            nowPaused = _isStreamPaused;
+            audioEnabled = _audioEnabled;
+        }
+
+        if (nowPaused)
+        {
+            _audioPlayer.Stop();
+        }
+        else if (audioEnabled)
+        {
+            _audioPlayer.Gain = (float)(StreamVolumeSlider.Value / 100.0);
+            _audioPlayer.Start();
+        }
+
+        UpdatePauseUi();
+        ScreenImage.Focus();
     }
 
     private void UpdateSoundUi()
@@ -209,11 +281,13 @@ public partial class RemoteViewerWindow : Window
     private async void OnSoundToggleClick(object sender, RoutedEventArgs e)
     {
         bool enableNow;
+        bool paused;
         Guid sid;
         lock (_sessionLock)
         {
             _audioEnabled = !_audioEnabled;
             enableNow = _audioEnabled;
+            paused = _isStreamPaused;
             sid = _sessionId;
         }
 
@@ -222,7 +296,8 @@ public partial class RemoteViewerWindow : Window
             if (StreamVolumeSlider.Value <= 0)
                 StreamVolumeSlider.Value = 50;
             _audioPlayer.Gain = (float)(StreamVolumeSlider.Value / 100.0);
-            _audioPlayer.Start();
+            if (!paused)
+                _audioPlayer.Start();
         }
         else
         {
@@ -238,13 +313,15 @@ public partial class RemoteViewerWindow : Window
     {
         Guid activeSid;
         bool enabled;
+        bool paused;
         lock (_sessionLock)
         {
             activeSid = _sessionId;
             enabled = _audioEnabled;
+            paused = _isStreamPaused;
         }
 
-        if (!enabled || sessionId != activeSid) return;
+        if (!enabled || paused || sessionId != activeSid) return;
         _audioPlayer.AddSamplesAndGetLevel(pcmBytes);
     }
 
@@ -339,14 +416,20 @@ public partial class RemoteViewerWindow : Window
             }
         }
 
+        Dispatcher.InvokeAsync(ClampPipWithinCanvas, DispatcherPriority.Render);
         ScreenImage.Focus();
     }
 
     private void OnScreenFrameReceived(Guid sessionId, byte[] jpegBytes)
     {
         Guid activeSid;
-        lock (_sessionLock) activeSid = _sessionId;
-        if (sessionId != activeSid) return;
+        bool paused;
+        lock (_sessionLock)
+        {
+            activeSid = _sessionId;
+            paused = _isStreamPaused;
+        }
+        if (sessionId != activeSid || paused) return;
 
         // Latest-frame-wins: drops stale frames instead of queuing UI-thread decodes.
         _frameChannel.Writer.TryWrite(jpegBytes);
@@ -374,8 +457,10 @@ public partial class RemoteViewerWindow : Window
                         _ = Dispatcher.InvokeAsync(() =>
                         {
                             Interlocked.Exchange(ref _uiRenderScheduled, 0);
+                            bool paused;
+                            lock (_sessionLock) paused = _isStreamPaused;
                             var frame = Interlocked.Exchange(ref _pendingFrame, null);
-                            if (frame is not null)
+                            if (frame is not null && !paused)
                                 ScreenImage.Source = frame;
                         }, DispatcherPriority.Render);
                     }
@@ -507,8 +592,9 @@ public partial class RemoteViewerWindow : Window
                 _interactiveActive = false;
                 _unlockPending = false;
                 _audioEnabled = false;
+                _isStreamPaused = false;
             }
-            UpdateLockUi(isUnlocked: false);
+            UpdatePauseUi();
             UpdateSoundUi();
             MessageBox.Show(reason, "Session Revoked", MessageBoxButton.OK, MessageBoxImage.Warning);
             Close();
@@ -584,6 +670,14 @@ public partial class RemoteViewerWindow : Window
             return;
         }
 
+        // F4 toggles child camera PiP overlay
+        if (key == Key.F4)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) _ = ToggleViewerCameraAsync();
+            return;
+        }
+
         bool active;
         lock (_sessionLock) active = _interactiveActive;
         if (!active) return;
@@ -600,7 +694,7 @@ public partial class RemoteViewerWindow : Window
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
 
-        if (key == Key.F3 || (key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Alt) != 0))
+        if (key == Key.F3 || key == Key.F4 || (key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Alt) != 0))
         {
             e.Handled = true;
             return;
@@ -634,7 +728,122 @@ public partial class RemoteViewerWindow : Window
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     }
 
-    private async void OnCameraToggleClick(object sender, RoutedEventArgs e)
+    // ==================== MOVABLE & RESIZABLE PiP CAMERA ====================
+
+    private void PlacePipDefaultBottomRight()
+    {
+        double canvasW = PipCanvas.ActualWidth;
+        double canvasH = PipCanvas.ActualHeight;
+        if (canvasW <= 0 || canvasH <= 0) return;
+
+        double left = Math.Max(0, canvasW - CameraPipBorder.Width - PipDefaultMargin);
+        double top = Math.Max(0, canvasH - CameraPipBorder.Height - PipDefaultMargin);
+        Canvas.SetLeft(CameraPipBorder, left);
+        Canvas.SetTop(CameraPipBorder, top);
+        _pipPositioned = true;
+    }
+
+    private void ClampPipWithinCanvas()
+    {
+        if (CameraPipBorder.Visibility != Visibility.Visible) return;
+        double canvasW = PipCanvas.ActualWidth;
+        double canvasH = PipCanvas.ActualHeight;
+        if (canvasW <= 0 || canvasH <= 0) return;
+
+        if (!_pipPositioned)
+        {
+            PlacePipDefaultBottomRight();
+            return;
+        }
+
+        double width = Math.Clamp(CameraPipBorder.Width, PipMinWidth, Math.Max(PipMinWidth, canvasW));
+        double height = Math.Clamp(CameraPipBorder.Height, PipMinHeight, Math.Max(PipMinHeight, canvasH));
+        CameraPipBorder.Width = width;
+        CameraPipBorder.Height = height;
+
+        double left = Canvas.GetLeft(CameraPipBorder);
+        double top = Canvas.GetTop(CameraPipBorder);
+        if (double.IsNaN(left)) left = canvasW - width - PipDefaultMargin;
+        if (double.IsNaN(top)) top = canvasH - height - PipDefaultMargin;
+
+        Canvas.SetLeft(CameraPipBorder, Math.Clamp(left, 0, Math.Max(0, canvasW - width)));
+        Canvas.SetTop(CameraPipBorder, Math.Clamp(top, 0, Math.Max(0, canvasH - height)));
+    }
+
+    private void OnViewerSurfaceSizeChanged(object sender, SizeChangedEventArgs e) =>
+        ClampPipWithinCanvas();
+
+    private void OnCameraPipMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject dep && IsDescendantOf(dep, CameraPipResizeThumb))
+            return;
+
+        _isDraggingPip = true;
+        _pipDragStartMouse = e.GetPosition(PipCanvas);
+        double left = Canvas.GetLeft(CameraPipBorder);
+        double top = Canvas.GetTop(CameraPipBorder);
+        _pipDragStartLeft = double.IsNaN(left) ? 0 : left;
+        _pipDragStartTop = double.IsNaN(top) ? 0 : top;
+        CameraPipBorder.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void OnCameraPipMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_isDraggingPip) return;
+
+        Point current = e.GetPosition(PipCanvas);
+        double dx = current.X - _pipDragStartMouse.X;
+        double dy = current.Y - _pipDragStartMouse.Y;
+
+        double maxLeft = Math.Max(0, PipCanvas.ActualWidth - CameraPipBorder.Width);
+        double maxTop = Math.Max(0, PipCanvas.ActualHeight - CameraPipBorder.Height);
+
+        Canvas.SetLeft(CameraPipBorder, Math.Clamp(_pipDragStartLeft + dx, 0, maxLeft));
+        Canvas.SetTop(CameraPipBorder, Math.Clamp(_pipDragStartTop + dy, 0, maxTop));
+        e.Handled = true;
+    }
+
+    private void OnCameraPipMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_isDraggingPip) return;
+        _isDraggingPip = false;
+        CameraPipBorder.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    private void OnCameraPipResizeDelta(object sender, DragDeltaEventArgs e)
+    {
+        double left = Canvas.GetLeft(CameraPipBorder);
+        double top = Canvas.GetTop(CameraPipBorder);
+        if (double.IsNaN(left)) left = 0;
+        if (double.IsNaN(top)) top = 0;
+
+        double maxW = Math.Max(PipMinWidth, PipCanvas.ActualWidth - left);
+        double maxH = Math.Max(PipMinHeight, PipCanvas.ActualHeight - top);
+
+        CameraPipBorder.Width = Math.Clamp(CameraPipBorder.Width + e.HorizontalChange, PipMinWidth, maxW);
+        CameraPipBorder.Height = Math.Clamp(CameraPipBorder.Height + e.VerticalChange, PipMinHeight, maxH);
+        e.Handled = true;
+    }
+
+    private static bool IsDescendantOf(DependencyObject child, DependencyObject ancestor)
+    {
+        DependencyObject? current = child;
+        while (current is not null)
+        {
+            if (ReferenceEquals(current, ancestor)) return true;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return false;
+    }
+
+    // ==================== STREAM WINDOW CAMERA TOGGLE ====================
+
+    private async void OnCameraToggleClick(object sender, RoutedEventArgs e) =>
+        await ToggleViewerCameraAsync();
+
+    private async Task ToggleViewerCameraAsync()
     {
         if (_cameraSessionId.HasValue)
         {
@@ -675,6 +884,10 @@ public partial class RemoteViewerWindow : Window
             CameraToggleBtn.Content = "Camera On";
             CameraToggleBtn.Background = new SolidColorBrush(Color.FromRgb(22, 163, 74));
             CameraPipBorder.Visibility = Visibility.Visible;
+            if (!_pipPositioned)
+                PlacePipDefaultBottomRight();
+            else
+                ClampPipWithinCanvas();
         });
     }
 
@@ -707,6 +920,9 @@ public partial class RemoteViewerWindow : Window
     private void ResetViewerCameraUi()
     {
         _cameraSessionId = null;
+        _isDraggingPip = false;
+        if (CameraPipBorder.IsMouseCaptured)
+            CameraPipBorder.ReleaseMouseCapture();
         CameraPipBorder.Visibility = Visibility.Collapsed;
         CameraPipImage.Source = null;
         CameraToggleBtn.Content = "Camera";

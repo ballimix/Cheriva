@@ -137,8 +137,8 @@
 
         <DockPanel Grid.Row="1" Background="#0C0C0C">
             <Border x:Name="ControlToolbar" DockPanel.Dock="Top" Background="#141414" BorderBrush="#262626" BorderThickness="0,0,0,1" Padding="12,10">
-                <DockPanel>
-                    <!-- Left Corner Lock/Unlock Toggle Button (F3) -->
+                <DockPanel LastChildFill="True">
+                    <!-- Left Corner Lock/Unlock Toggle Button (F3 shown on hover only) -->
                     <Button x:Name="LockToggleBtn"
                             DockPanel.Dock="Left"
                             Click="OnLockToggleClick"
@@ -193,7 +193,7 @@
                             ToolTip="Stream volume (75%)"
                             ValueChanged="OnStreamVolumeChanged" />
 
-                    <!-- Child Camera On/Off Toggle Button -->
+                    <!-- Child Camera On/Off Toggle Button (F4 shown on hover only) -->
                     <Button x:Name="CameraToggleBtn"
                             DockPanel.Dock="Left"
                             Content="Camera"
@@ -206,17 +206,11 @@
                             FontSize="12.5"
                             FontWeight="SemiBold"
                             Cursor="Hand"
-                            ToolTip="Request child camera feed" />
+                            ToolTip="Click or press F4 to open/close child camera" />
 
-                    <TextBlock x:Name="SessionBanner"
-                               Foreground="#CBD5E1"
-                               FontSize="13"
-                               FontWeight="Medium"
-                               VerticalAlignment="Center" />
-
+                    <!-- Right Corner Buttons: End Session + Pause/Resume Stream -->
                     <Button Content="End Session"
                             DockPanel.Dock="Right"
-                            HorizontalAlignment="Right"
                             Background="#991B1B"
                             Foreground="#F8FAFC"
                             BorderThickness="0"
@@ -225,10 +219,33 @@
                             FontWeight="SemiBold"
                             Cursor="Hand"
                             Click="OnEndSessionClick" />
+
+                    <Button x:Name="PauseStreamBtn"
+                            DockPanel.Dock="Right"
+                            Content="Pause"
+                            Background="#262626"
+                            Foreground="#F8FAFC"
+                            BorderThickness="0"
+                            Padding="14,6"
+                            Margin="0,0,8,0"
+                            FontSize="12.5"
+                            FontWeight="SemiBold"
+                            Cursor="Hand"
+                            ToolTip="Freeze/pause stream video and audio"
+                            Click="OnPauseToggleClick" />
+
+                    <!-- Center Session Banner (no shortcut hints shown on screen) -->
+                    <TextBlock x:Name="SessionBanner"
+                               Foreground="#CBD5E1"
+                               FontSize="13"
+                               FontWeight="Medium"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"
+                               Margin="0,0,12,0" />
                 </DockPanel>
             </Border>
 
-            <Grid>
+            <Grid x:Name="ViewerSurfaceGrid" SizeChanged="OnViewerSurfaceSizeChanged">
                 <Image x:Name="ScreenImage"
                        Focusable="True"
                        Stretch="Uniform"
@@ -238,20 +255,47 @@
                        MouseDown="OnScreenMouseDown"
                        MouseUp="OnScreenMouseUp"
                        MouseWheel="OnScreenMouseWheel" />
-                <Border x:Name="CameraPipBorder"
-                        Panel.ZIndex="10"
-                        Visibility="Collapsed"
-                        Width="260"
-                        Height="170"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Bottom"
-                        Margin="0,0,18,18"
-                        Background="#111111"
-                        BorderBrush="#334155"
-                        BorderThickness="1"
-                        CornerRadius="8">
-                    <Image x:Name="CameraPipImage" Stretch="Uniform" />
-                </Border>
+
+                <!-- Movable & Resizable Picture-in-Picture Camera Overlay -->
+                <Canvas x:Name="PipCanvas" Panel.ZIndex="10" ClipToBounds="True">
+                    <Border x:Name="CameraPipBorder"
+                            Visibility="Collapsed"
+                            Width="260"
+                            Height="170"
+                            Background="#111111"
+                            BorderBrush="#475569"
+                            BorderThickness="1.5"
+                            CornerRadius="8"
+                            ClipToBounds="True"
+                            Cursor="SizeAll"
+                            ToolTip="Drag to move, drag bottom-right corner to resize"
+                            MouseLeftButtonDown="OnCameraPipMouseDown"
+                            MouseMove="OnCameraPipMouseMove"
+                            MouseLeftButtonUp="OnCameraPipMouseUp">
+                        <Grid>
+                            <Image x:Name="CameraPipImage" Stretch="Uniform" IsHitTestVisible="False" />
+                            <Thumb x:Name="CameraPipResizeThumb"
+                                   Width="18"
+                                   Height="18"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Bottom"
+                                   Cursor="SizeNWSE"
+                                   DragDelta="OnCameraPipResizeDelta">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Border Background="#66000000" CornerRadius="4,0,6,0">
+                                            <Path Data="M 14,4 L 4,14 M 14,9 L 9,14"
+                                                  Stroke="#CBD5E1"
+                                                  StrokeThickness="1.5"
+                                                  StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Grid>
+                    </Border>
+                </Canvas>
             </Grid>
         </DockPanel>
     </Grid>

@@ -237,6 +237,20 @@ public partial class MainWindow : Window
     private void OnAddChildClick(object sender, RoutedEventArgs e) =>
         _vm.ShowAddChildModal = true;
 
+    private void OnCopyPairingCodeClick(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_vm.PairingCodeRaw)) return;
+        try
+        {
+            Clipboard.SetText(_vm.PairingCodeRaw);
+            _vm.PairingCodeCopiedText = "Copied to clipboard!";
+        }
+        catch
+        {
+            _vm.PairingCodeCopiedText = "Could not access clipboard. Please try again.";
+        }
+    }
+
     private void OnViewActivityLogClick(object sender, RoutedEventArgs e)
     {
         _vm.ShowActivityModal = true;
@@ -391,8 +405,10 @@ public partial class MainWindow : Window
 
     private void OnChildMicFrameReceived(Guid sessionId, byte[] pcmBytes)
     {
-        if (_activeChildMicSessionId == sessionId)
-            _childMicPlayer.AddSamplesAndGetLevel(pcmBytes);
+        if (_activeChildMicSessionId != sessionId) return;
+        // Parent-side echo gate: suppress incoming child mic playback while parent is actively speaking
+        if (_parentMic.IsActivelySpeaking) return;
+        _childMicPlayer.AddSamplesAndGetLevel(pcmBytes);
     }
 
     private void OnChildMicStopped(Guid sessionId)

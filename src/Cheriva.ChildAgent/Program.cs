@@ -92,6 +92,11 @@ internal static class Program
             uiDispatcher.BeginInvoke(() => chatBox.ShowMessage(chat.SenderName, chat.Message));
         };
 
+        relayClient.CredentialsInvalidated += () =>
+        {
+            uiDispatcher.BeginInvoke(() => tray?.ShowPairingDialog());
+        };
+
         lockWatcher.LockStateChanged += state =>
         {
             if (state == DeviceSessionState.Locked)
@@ -116,6 +121,7 @@ internal static class Program
                 coordinator.TerminateSession();
                 _ = relayClient.SendTerminateSessionAsync(active);
             },
+            onResetPairing: () => relayClient.ClearCredentialsAndDisconnect(),
             onPairAsync: (code, serverUrl) => relayClient.PairWithCodeAsync(code, serverUrl),
             getServerUrl: () => relayClient.CurrentHttpBaseUrl,
             onExitAsync: async () =>

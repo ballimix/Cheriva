@@ -379,10 +379,10 @@
                            Margin="0,0,0,34"
                            RenderOptions.BitmapScalingMode="HighQuality" />
 
-                    <TextBlock Text="email" Foreground="#CBD5E1" FontSize="12" HorizontalAlignment="Right" Margin="0,0,2,6" />
+                    <TextBlock Text="Username:" Foreground="#CBD5E1" FontSize="12" HorizontalAlignment="Right" Margin="0,0,2,6" />
                     <TextBox x:Name="EmailBox" Style="{StaticResource CherivaTextBox}" Height="40" Margin="0,0,0,18" />
 
-                    <TextBlock Text="password" Foreground="#CBD5E1" FontSize="12" HorizontalAlignment="Right" Margin="0,0,2,6" />
+                    <TextBlock Text="Password:" Foreground="#CBD5E1" FontSize="12" HorizontalAlignment="Right" Margin="0,0,2,6" />
                     <PasswordBox x:Name="PasswordBox" Style="{StaticResource CherivaPasswordBox}" Height="40" Margin="0,0,0,24" />
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -426,7 +426,7 @@
                                VerticalAlignment="Center"
                                RenderOptions.BitmapScalingMode="HighQuality" />
                     </StackPanel>
-                    <TextBlock Text="version 0.1.3"
+                    <TextBlock Text="version 0.1.4"
                                Foreground="#94A3B8"
                                FontSize="12.5"
                                FontWeight="SemiBold"
@@ -698,7 +698,7 @@
                         <Slider Grid.Column="0"
                                 Style="{StaticResource DashboardSliderStyle}"
                                 Minimum="1.0"
-                                Maximum="4.0"
+                                Maximum="{Binding MaxAudioGain}"
                                 SmallChange="0.1"
                                 LargeChange="0.5"
                                 Value="{Binding ParentVoiceGain, Mode=TwoWay}"
@@ -707,7 +707,7 @@
                         <Slider Grid.Column="1"
                                 Style="{StaticResource DashboardSliderStyle}"
                                 Minimum="1.0"
-                                Maximum="4.0"
+                                Maximum="{Binding MaxAudioGain}"
                                 SmallChange="0.1"
                                 LargeChange="0.5"
                                 Value="{Binding ChildMicGain, Mode=TwoWay}"
@@ -789,6 +789,14 @@
                                   DisplayMemberPath="Label"
                                   Height="38"
                                   FontSize="13.5"
+                                  Margin="0,0,0,14" />
+
+                        <TextBlock Text="Max Mic Amplification" Foreground="#CBD5E1" FontSize="12" Margin="0,0,0,6" />
+                        <ComboBox ItemsSource="{Binding MaxGainOptions}"
+                                  SelectedItem="{Binding SelectedMaxGainOption}"
+                                  DisplayMemberPath="Label"
+                                  Height="38"
+                                  FontSize="13.5"
                                   Margin="0,0,0,16" />
 
                         <CheckBox Content="Send notification when the child is online"
@@ -825,12 +833,55 @@
                                 HorizontalAlignment="Left"
                                 Margin="0,0,0,12" />
 
+                        <StackPanel Visibility="{Binding HasPairingCode, Converter={StaticResource BoolToVis}}"
+                                    Margin="0,0,0,14">
+                            <Button Click="OnCopyPairingCodeClick"
+                                    Cursor="Hand"
+                                    HorizontalAlignment="Left"
+                                    Background="#1F2937"
+                                    BorderBrush="#22C55E"
+                                    BorderThickness="1"
+                                    Padding="16,8"
+                                    ToolTip="Click to copy pairing code">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="CodeBd"
+                                                Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                CornerRadius="6"
+                                                Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="CodeBd" Property="Background" Value="#273549" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <TextBlock Text="{Binding PairingCodeRaw}"
+                                           Foreground="#22C55E"
+                                           FontFamily="Consolas"
+                                           FontSize="22"
+                                           FontWeight="Bold" />
+                            </Button>
+                            <TextBlock Text="{Binding PairingCodeExpiryText}"
+                                       Foreground="#94A3B8"
+                                       FontSize="12"
+                                       Margin="0,6,0,0" />
+                            <TextBlock Text="{Binding PairingCodeCopiedText}"
+                                       Foreground="#4ADE80"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Margin="0,4,0,0" />
+                        </StackPanel>
+
                         <TextBlock Text="{Binding PairingCodeDisplay}"
-                                   Foreground="#22C55E"
-                                   FontSize="15"
-                                   FontWeight="SemiBold"
+                                   Foreground="#F87171"
+                                   FontSize="13"
                                    TextWrapping="Wrap"
-                                   Margin="0,0,0,18" />
+                                   Margin="0,0,0,10" />
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button Content="Refresh List" Command="{Binding RefreshDevicesCommand}" Style="{StaticResource CherivaSecondaryBtn}" Margin="0,0,10,0" />
